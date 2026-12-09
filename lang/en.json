@@ -532,5 +532,16 @@
     "promptAdminSummary": "Show platform summary",
     "promptAdminPending": "List pending applications",
     "promptAdminReviews": "Show recent reviews"
+  },
+  "support": {
+    "title": "Contact & Support",
+    "subtitle": "Have a question, need help, or want to share feedback? Reach out to us directly.",
+    "nameLabel": "Your Name",
+    "topicLabel": "Topic",
+    "topicListings": "Business Listings & Approval",
+    "topicTech": "Tech Support",
+    "topicFeedback": "Feedback & Suggestions",
+    "messageLabel": "Message",
+    "sendBtn": "Send Email"
   }
 }

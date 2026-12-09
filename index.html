@@ -70,6 +70,45 @@
           <a class="btn btn-outline btn-sm" href="register.html" data-i18n="nav.register">Register</a>
         </article>
       </div>
+
+      <!-- Contact & Support Section -->
+      <section id="contact-support" class="card" style="margin-top: var(--space-6);" data-reveal>
+        <div class="app-card-header">
+          <div>
+            <h2 class="card-title" data-i18n="support.title">Contact &amp; Support</h2>
+            <p class="card-subtitle" style="margin-bottom: 0;" data-i18n="support.subtitle">Have a question, need help, or want to share feedback? Reach out to us directly.</p>
+          </div>
+          <a href="mailto:kiranc2503@gmail.com" class="btn btn-outline btn-sm">
+            <i data-lucide="mail" aria-hidden="true"></i>
+            <span>kiranc2503@gmail.com</span>
+          </a>
+        </div>
+
+        <form id="support-form" novalidate>
+          <div class="form-grid">
+            <div class="field">
+              <label for="support-name" data-i18n="support.nameLabel">Your Name</label>
+              <input id="support-name" type="text" autocomplete="name" required>
+            </div>
+            <div class="field">
+              <label for="support-topic" data-i18n="support.topicLabel">Topic</label>
+              <select id="support-topic" required>
+                <option value="Business Listings & Approval" data-i18n="support.topicListings">Business Listings &amp; Approval</option>
+                <option value="Tech Support" data-i18n="support.topicTech">Tech Support</option>
+                <option value="Feedback & Suggestions" data-i18n="support.topicFeedback">Feedback &amp; Suggestions</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="support-message" data-i18n="support.messageLabel">Message</label>
+            <textarea id="support-message" rows="3" required></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="send" aria-hidden="true"></i>
+            <span data-i18n="support.sendBtn">Send Email</span>
+          </button>
+        </form>
+      </section>
     </div>
   </main>
 
@@ -109,6 +148,21 @@
       heroBoard.addEventListener('pointerleave', reset);
       heroBoard.addEventListener('touchend', reset);
     }
+
+    const supportForm = document.getElementById('support-form');
+    if (supportForm) {
+      supportForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!supportForm.reportValidity()) return;
+        const name = document.getElementById('support-name').value.trim();
+        const topic = document.getElementById('support-topic').value;
+        const message = document.getElementById('support-message').value.trim();
+        const subject = encodeURIComponent(`[NammaLocal - ${topic}] from ${name}`);
+        const body = encodeURIComponent(`Name: ${name}\nTopic: ${topic}\n\n${message}`);
+        window.location.href = `mailto:kiranc2503@gmail.com?subject=${subject}&body=${body}`;
+      });
+    }
+    if (window.lucide) window.lucide.createIcons();
   </script>
 </body>
 </html>
