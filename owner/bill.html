@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -218,7 +218,7 @@
     import { requireAuth } from '../js/auth/auth.js';
     import { getOwnerBusiness } from '../js/services/businessService.js';
 
-    const money = (n) => `â‚¹${Number(n || 0).toFixed(2)}`;
+    const money = (n) => `\u20B9${Number(n || 0).toFixed(2)}`;
     const formatIst = (iso) => new Date(iso).toLocaleString('en-IN', {
       timeZone: 'Asia/Kolkata',
       dateStyle: 'medium',

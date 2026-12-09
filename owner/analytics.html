@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -60,19 +60,19 @@
         <div class="stats-grid">
           <div class="stat-card nl-tile-primary">
             <div class="stat-label" data-i18n="shop.totalSales">Total sales</div>
-            <div id="kpi-sales" class="stat-value">â‚¹0.00</div>
+            <div id="kpi-sales" class="stat-value">₹0.00</div>
           </div>
           <div class="stat-card nl-tile-secondary">
             <div class="stat-label" data-i18n="shop.received">Money received</div>
-            <div id="kpi-received" class="stat-value">â‚¹0.00</div>
+            <div id="kpi-received" class="stat-value">₹0.00</div>
           </div>
           <div class="stat-card nl-tile-accent">
             <div class="stat-label" data-i18n="shop.expenses">Expenses</div>
-            <div id="kpi-expenses" class="stat-value">â‚¹0.00</div>
+            <div id="kpi-expenses" class="stat-value">₹0.00</div>
           </div>
           <div class="stat-card">
             <div class="stat-label" data-i18n="shop.profit">Estimated profit</div>
-            <div id="kpi-profit" class="stat-value">â‚¹0.00</div>
+            <div id="kpi-profit" class="stat-value">₹0.00</div>
           </div>
           <div class="stat-card">
             <div class="stat-label" data-i18n="shop.count">Bills</div>
@@ -80,7 +80,7 @@
           </div>
           <div class="stat-card">
             <div class="stat-label" data-i18n="shop.average">Average bill</div>
-            <div id="kpi-average" class="stat-value">â‚¹0.00</div>
+            <div id="kpi-average" class="stat-value">₹0.00</div>
           </div>
         </div>
 
@@ -124,7 +124,7 @@
     import { getOwnerBusiness } from '../js/services/businessService.js';
 
     const PAGES = ['products', 'billing', 'sales', 'udhaar', 'expenses', 'day-summary', 'analytics', 'offers', 'qr'];
-    const money = (n) => `â‚¹${Number(n || 0).toFixed(2)}`;
+    const money = (n) => `\u20B9${Number(n || 0).toFixed(2)}`;
     const istDate = (d = new Date()) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
     await initNavbar('dashboard');
