@@ -537,11 +537,14 @@
     "title": "Contact & Support",
     "subtitle": "Have a question, need help, or want to share feedback? Reach out to us directly.",
     "nameLabel": "Your Name",
+    "emailLabel": "Your Email",
     "topicLabel": "Topic",
     "topicListings": "Business Listings & Approval",
     "topicTech": "Tech Support",
     "topicFeedback": "Feedback & Suggestions",
     "messageLabel": "Message",
-    "sendBtn": "Send Email"
+    "sendBtn": "Send Message",
+    "sentSuccess": "Message sent! We will get back to you soon.",
+    "sentError": "Could not send message. Please try again."
   }
 }
