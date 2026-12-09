@@ -178,6 +178,7 @@ export default async function handler(req, res) {
       toolsUsed: executedTools,
     });
   } catch (err) {
-    return res.status(500).json({ error: 'AI service error. Please try again.' });
+    const detail = err?.message ? String(err.message).slice(0, 180) : 'AI service error.';
+    return res.status(500).json({ error: `AI service error: ${detail}` });
   }
 }
