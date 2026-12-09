@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -318,6 +318,51 @@
       document.getElementById('dlg-locality').textContent = biz.locality;
       document.getElementById('dlg-address').textContent = biz.address;
       document.getElementById('dlg-description').textContent = biz.description || '-';
+
+      let verifBox = document.getElementById('dlg-verification');
+      if (!verifBox) {
+        verifBox = document.createElement('div');
+        verifBox.id = 'dlg-verification';
+        verifBox.className = 'detail-grid';
+        verifBox.style.marginTop = 'var(--space-3)';
+        document.getElementById('dlg-hours').before(verifBox);
+      }
+      verifBox.textContent = '';
+      const addVerif = (label, node) => {
+        const item = document.createElement('div');
+        item.className = 'detail-item';
+        const lbl = document.createElement('span');
+        lbl.className = 'detail-label';
+        lbl.textContent = label;
+        item.append(lbl, node);
+        verifBox.appendChild(item);
+      };
+      const licSpan = document.createElement('span');
+      licSpan.className = 'detail-value';
+      licSpan.textContent = biz.license_number || '-';
+      addVerif(t('business.licenseNumberLabel', 'License No.'), licSpan);
+
+      const gpsSpan = document.createElement('span');
+      gpsSpan.className = 'detail-value';
+      gpsSpan.textContent = (biz.latitude != null && biz.longitude != null) ? `${biz.latitude}, ${biz.longitude}` : '-';
+      addVerif('GPS', gpsSpan);
+
+      if (biz.geotag_photo_url) {
+        const a = document.createElement('a');
+        a.href = biz.geotag_photo_url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = t('admin.viewDocument', 'View Geotag Photo');
+        addVerif(t('business.geotagPhotoLabel', 'Geotag Photo'), a);
+      }
+      if (biz.license_doc_url) {
+        const a = document.createElement('a');
+        a.href = biz.license_doc_url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = t('admin.viewDocument', 'View License');
+        addVerif(t('business.licenseDocLabel', 'License Document'), a);
+      }
 
       const hoursEl = document.getElementById('dlg-hours');
       hoursEl.textContent = '';

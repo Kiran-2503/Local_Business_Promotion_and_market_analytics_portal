@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -101,6 +101,37 @@
                 <button id="remove-image-btn" type="button" class="btn btn-danger btn-sm"
                   data-i18n="business.removeImage">Remove Image</button>
               </div>
+            </div>
+          </div>
+
+          <h2 data-i18n="business.verificationHeading">Shop Verification (Real Business Proof)</h2>
+          <div class="actions-row" style="margin-bottom: var(--space-3);">
+            <button id="capture-gps-btn" type="button" class="btn btn-outline btn-sm">
+              <i data-lucide="map-pin" aria-hidden="true"></i>
+              <span data-i18n="business.captureGpsBtn">Capture Current GPS Location</span>
+            </button>
+            <span id="gps-status" class="field-hint"></span>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="geotag_photo_file" data-i18n="business.geotagPhotoLabel">Geotag Shop Photo</label>
+              <input type="file" id="geotag_photo_file" name="geotag_photo_file" accept="image/jpeg,image/png,image/webp">
+              <span class="field-hint" data-i18n="business.geotagPhotoHint">Photo of your shopfront with signboard</span>
+              <div id="geotag-preview-box" class="image-preview-box" hidden>
+                <img id="geotag-preview" alt="Geotag shop photo">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="license_number" data-i18n="business.licenseNumberLabel">Shop License / Registration No.</label>
+              <input type="text" id="license_number" name="license_number" placeholder="e.g. GST / Trade License / Udyam">
+              <label for="license_doc_file" style="margin-top: var(--space-3);" data-i18n="business.licenseDocLabel">Shop License Document / Photo</label>
+              <input type="file" id="license_doc_file" name="license_doc_file" accept="image/jpeg,image/png,image/webp,application/pdf">
+              <span class="field-hint" data-i18n="business.licenseDocHint">JPG, PNG, WebP, or PDF</span>
+              <p id="license-doc-existing" class="field-hint" hidden>
+                <a id="license-doc-link" href="#" target="_blank" rel="noopener" data-i18n="admin.viewDocument">View Document</a>
+              </p>
             </div>
           </div>
 
@@ -245,6 +276,30 @@
         const latVal = form.latitude.value.trim();
         const lngVal = form.longitude.value.trim();
 
+        let geotagUrl = existingBiz?.geotag_photo_url || null;
+        const geotagFile = document.getElementById('geotag_photo_file').files[0];
+        if (geotagFile) {
+          const { url, error: gErr } = await uploadBusinessImage(auth.user.id, geotagFile);
+          if (gErr) {
+            setButtonLoading(submitBtn, false, t('business.saving'), t(submitKey));
+            setAlert(alertEl, gErr.message, 'error');
+            return;
+          }
+          geotagUrl = url;
+        }
+
+        let licenseDocUrl = existingBiz?.license_doc_url || null;
+        const licenseFile = document.getElementById('license_doc_file').files[0];
+        if (licenseFile) {
+          const { url, error: lErr } = await uploadBusinessImage(auth.user.id, licenseFile);
+          if (lErr) {
+            setButtonLoading(submitBtn, false, t('business.saving'), t(submitKey));
+            setAlert(alertEl, lErr.message, 'error');
+            return;
+          }
+          licenseDocUrl = url;
+        }
+
         const payload = {
           name: form.name.value.trim(),
           category_id: form.category_id.value,
@@ -257,6 +312,9 @@
           latitude: latVal ? Number(latVal) : null,
           longitude: lngVal ? Number(lngVal) : null,
           image_url: imageUrl,
+          geotag_photo_url: geotagUrl,
+          license_number: form.license_number.value.trim() || null,
+          license_doc_url: licenseDocUrl,
         };
 
         if (!existingBiz) {
@@ -337,6 +395,15 @@
       form.description.value = biz.description || '';
       form.latitude.value = biz.latitude ?? '';
       form.longitude.value = biz.longitude ?? '';
+      form.license_number.value = biz.license_number ?? '';
+      if (biz.geotag_photo_url) {
+        document.getElementById('geotag-preview').src = biz.geotag_photo_url;
+        document.getElementById('geotag-preview-box').hidden = false;
+      }
+      if (biz.license_doc_url) {
+        document.getElementById('license-doc-link').href = biz.license_doc_url;
+        document.getElementById('license-doc-existing').hidden = false;
+      }
 
       if (biz.image_url) {
         const previewBox = document.getElementById('image-preview-box');
@@ -409,6 +476,41 @@
           opens_at: timeInputs[0].value || null,
           closes_at: timeInputs[1].value || null,
         };
+      });
+    }
+
+    const gpsBtn = document.getElementById('capture-gps-btn');
+    const gpsStatus = document.getElementById('gps-status');
+    if (gpsBtn) {
+      gpsBtn.addEventListener('click', () => {
+        if (!navigator.geolocation) {
+          gpsStatus.textContent = t('business.gpsError', 'GPS not supported in this browser.');
+          return;
+        }
+        gpsBtn.disabled = true;
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            form.latitude.value = pos.coords.latitude.toFixed(6);
+            form.longitude.value = pos.coords.longitude.toFixed(6);
+            gpsStatus.textContent = t('business.gpsSuccess', 'Location captured!');
+            gpsBtn.disabled = false;
+          },
+          () => {
+            gpsStatus.textContent = t('business.gpsError', 'Could not get location. Allow GPS permission.');
+            gpsBtn.disabled = false;
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      });
+    }
+
+    const geoInput = document.getElementById('geotag_photo_file');
+    if (geoInput) {
+      geoInput.addEventListener('change', () => {
+        const f = geoInput.files[0];
+        if (!f) return;
+        document.getElementById('geotag-preview').src = URL.createObjectURL(f);
+        document.getElementById('geotag-preview-box').hidden = false;
       });
     }
   </script>
