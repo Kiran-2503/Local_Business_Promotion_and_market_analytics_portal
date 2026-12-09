@@ -1,0 +1,204 @@
+/* NammaLocal Owner Portal Scoped Styles */
+.nl-owner-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-end: var(--space-5);
+}
+
+.nl-owner-nav .btn {
+  min-block-size: 40px;
+  padding: var(--space-1) var(--space-3);
+}
+
+/* Products & Billing Grid */
+.nl-products-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr));
+  gap: var(--space-4);
+}
+
+.nl-product-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  background-color: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-4);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nl-product-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--shadow-md);
+}
+
+.nl-product-thumb {
+  aspect-ratio: 4 / 3;
+  inline-size: 100%;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-muted);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-muted);
+}
+
+.nl-product-thumb img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.nl-product-price {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 900;
+}
+
+/* Zepto/Swiggy-inspired Billing Layout */
+.nl-billing-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.nl-billing-cart {
+  position: sticky;
+  inset-block-start: calc(var(--header-height) + var(--space-4));
+}
+
+.nl-qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-accent-light);
+  padding: 2px;
+}
+
+.nl-qty-stepper button {
+  min-inline-size: 34px;
+  min-block-size: 34px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary);
+  color: #fffdf8;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.nl-qty-stepper span {
+  min-inline-size: 1.75rem;
+  text-align: center;
+  font-weight: 800;
+}
+
+/* Responsive Tables for Sales, Udhaar, Expenses */
+.nl-table-wrap {
+  overflow-x: auto;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.nl-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.nl-table th,
+.nl-table td {
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--color-border-subtle);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.nl-table th {
+  background-color: var(--color-surface-muted);
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  border-block-end: 2px solid var(--color-border);
+}
+
+.nl-table tbody tr:hover {
+  background-color: var(--color-surface-muted);
+}
+
+.nl-table td.num,
+.nl-table th.num {
+  text-align: end;
+}
+
+/* QR Poster */
+.nl-qr-poster {
+  max-inline-size: 28rem;
+  margin-inline: auto;
+  text-align: center;
+  background-color: var(--color-surface);
+  border: 3px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-6);
+}
+
+.nl-qr-frame {
+  display: inline-block;
+  padding: var(--space-4);
+  background-color: #ffffff;
+  border: 3px solid #1b1917;
+  border-radius: var(--radius-sm);
+  margin-block: var(--space-4);
+}
+
+.nl-report-header {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .nl-owner-nav {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .nl-billing-layout {
+    grid-template-columns: 1fr;
+  }
+  .nl-billing-cart {
+    position: static;
+  }
+}
+
+@media print {
+  .no-print,
+  .nl-owner-nav {
+    display: none !important;
+  }
+  .nl-report-header {
+    display: block !important;
+    margin-block-end: var(--space-4);
+    padding-block-end: var(--space-3);
+    border-block-end: 2px solid #000;
+  }
+  .card,
+  .stat-card,
+  .nl-qr-poster {
+    box-shadow: none !important;
+    border-color: #000 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+}

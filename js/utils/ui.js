@@ -164,6 +164,174 @@ export function animateCount(el, target, formatter = (v) => String(Math.round(v)
   requestAnimationFrame(step);
 }
 
+function ensureLucide() {
+  if (window.lucide) {
+    window.lucide.createIcons();
+    return;
+  }
+  if (document.querySelector('script[data-nl-lucide]')) return;
+  const s = document.createElement('script');
+  s.src = 'https://unpkg.com/lucide@latest';
+  s.setAttribute('data-nl-lucide', '1');
+  s.onload = () => { if (window.lucide) window.lucide.createIcons(); };
+  document.head.appendChild(s);
+}
+
+function getSidebarItems(auth) {
+  const role = auth?.session && auth?.profile ? auth.profile.role : null;
+  if (role === 'owner') {
+    return [
+      ['owner/dashboard.html', 'shop.dashboard', 'layout-dashboard'],
+      ['owner/billing.html', 'shop.billing', 'receipt'],
+      ['owner/products.html', 'shop.products', 'package'],
+      ['owner/sales.html', 'shop.sales', 'file-text'],
+      ['owner/udhaar.html', 'shop.udhaar', 'book-open'],
+      ['owner/expenses.html', 'shop.expenses', 'wallet'],
+      ['owner/day-summary.html', 'shop.day-summary', 'clipboard-list'],
+      ['owner/analytics.html', 'shop.analytics', 'bar-chart-3'],
+      ['owner/offers.html', 'shop.offers', 'tag'],
+      ['owner/qr.html', 'shop.qr', 'qr-code'],
+      ['owner/business-profile.html', 'business.formTitleEdit', 'store'],
+      ['explore.html', 'explore.title', 'compass'],
+    ];
+  }
+  if (role === 'admin') {
+    return [
+      ['admin/dashboard.html', 'admin.overview', 'layout-dashboard'],
+      ['admin/applications.html', 'admin.applicationsTitle', 'clipboard-check'],
+      ['admin/businesses.html', 'admin.businessesLink', 'store'],
+      ['admin/users.html', 'admin.usersLink', 'users'],
+      ['admin/categories.html', 'admin.categoriesLink', 'layers'],
+      ['admin/reviews.html', 'admin.reviewsLink', 'message-square'],
+      ['explore.html', 'explore.title', 'compass'],
+    ];
+  }
+  if (role === 'customer') {
+    return [
+      ['index.html', 'nav.home', 'home'],
+      ['explore.html', 'explore.title', 'compass'],
+      ['customer/profile.html', 'nav.dashboard', 'user'],
+    ];
+  }
+  return [
+    ['index.html', 'nav.home', 'home'],
+    ['explore.html', 'explore.title', 'compass'],
+    ['login.html', 'nav.login', 'log-in'],
+    ['register.html', 'nav.register', 'user-plus'],
+  ];
+}
+
+function renderSidebar(auth) {
+  if (!document.body) return;
+  const existing = document.querySelector('.nl-sidebar');
+  if (existing) existing.remove();
+
+  document.body.classList.add('nl-has-sidebar');
+
+  const aside = document.createElement('aside');
+  aside.className = 'nl-sidebar';
+  aside.setAttribute('aria-label', 'Sidebar');
+
+  const brand = document.createElement('a');
+  brand.className = 'nl-sidebar-brand';
+  brand.href = resolvePage('index.html');
+  const mark = document.createElement('span');
+  mark.className = 'site-logo-mark';
+  mark.setAttribute('aria-hidden', 'true');
+  mark.setAttribute('data-i18n', 'app.shortName');
+  mark.textContent = t('app.shortName', 'NL');
+  const nameWrap = document.createElement('div');
+  const titleEl = document.createElement('strong');
+  titleEl.setAttribute('data-i18n', 'app.name');
+  titleEl.textContent = t('app.name', 'NammaLocal');
+  nameWrap.appendChild(titleEl);
+  if (auth?.profile?.role) {
+    const roleHint = document.createElement('div');
+    roleHint.className = 'field-hint';
+    roleHint.setAttribute('data-i18n', `roles.${auth.profile.role}`);
+    roleHint.textContent = t(`roles.${auth.profile.role}`, auth.profile.role);
+    nameWrap.appendChild(roleHint);
+  }
+  brand.append(mark, nameWrap);
+
+  const nav = document.createElement('nav');
+  nav.className = 'nl-sidebar-nav';
+  const curPath = window.location.pathname.replace(/\/+$/, '');
+  for (const [relPath, key, iconName] of getSidebarItems(auth)) {
+    const a = document.createElement('a');
+    a.className = 'nl-sidebar-link';
+    const href = resolvePage(relPath);
+    a.href = href;
+    const iconEl = document.createElement('i');
+    iconEl.setAttribute('data-lucide', iconName);
+    iconEl.setAttribute('aria-hidden', 'true');
+    const textSpan = document.createElement('span');
+    textSpan.setAttribute('data-i18n', key);
+    textSpan.textContent = t(key);
+    a.append(iconEl, textSpan);
+    try {
+      const targetPath = new URL(href, window.location.href).pathname.replace(/\/+$/, '');
+      if (targetPath === curPath || (relPath === 'index.html' && curPath.endsWith('/'))) {
+        a.setAttribute('aria-current', 'page');
+      }
+    } catch { /* ignore */ }
+    nav.appendChild(a);
+  }
+
+  const foot = document.createElement('div');
+  foot.className = 'nl-sidebar-foot';
+
+  const controls = document.createElement('div');
+  controls.className = 'nl-sidebar-controls';
+
+  const sideLang = document.createElement('button');
+  sideLang.type = 'button';
+  sideLang.className = 'lang-toggle';
+  sideLang.setAttribute('data-i18n', 'nav.langSwitchLabel');
+  sideLang.textContent = t('nav.langSwitchLabel', 'ಕನ್ನಡ');
+  sideLang.addEventListener('click', () => toggleLanguage());
+
+  const sideTheme = document.createElement('button');
+  sideTheme.type = 'button';
+  sideTheme.className = 'lang-toggle';
+  const syncSideTheme = () => {
+    const dark = getTheme() === 'dark';
+    const key = dark ? 'nav.themeLight' : 'nav.themeDark';
+    sideTheme.setAttribute('aria-pressed', String(dark));
+    sideTheme.setAttribute('data-i18n', key);
+    sideTheme.textContent = t(key, dark ? 'Light' : 'Dark');
+  };
+  syncSideTheme();
+  sideTheme.addEventListener('click', () => {
+    applyTheme(getTheme() === 'dark' ? 'light' : 'dark');
+    syncSideTheme();
+  });
+  document.addEventListener('themechange', syncSideTheme);
+
+  controls.append(sideLang, sideTheme);
+  foot.appendChild(controls);
+
+  if (auth?.session && auth?.profile) {
+    const userLabel = document.createElement('div');
+    userLabel.className = 'field-hint';
+    userLabel.textContent = auth.profile.full_name || auth.profile.email || '';
+    const logoutBtn = document.createElement('button');
+    logoutBtn.type = 'button';
+    logoutBtn.className = 'btn btn-outline btn-sm btn-block';
+    logoutBtn.setAttribute('data-i18n', 'nav.logout');
+    logoutBtn.textContent = t('nav.logout', 'Logout');
+    logoutBtn.addEventListener('click', () => {
+      logoutBtn.disabled = true;
+      logoutUser();
+    });
+    foot.append(userLabel, logoutBtn);
+  }
+
+  aside.append(brand, nav, foot);
+  document.body.prepend(aside);
+  ensureLucide();
+}
+
 export async function initNavbar(activeKey = '') {
   await initI18n();
   applyTheme(getTheme());
@@ -171,8 +339,16 @@ export async function initNavbar(activeKey = '') {
 
   const root = document.getElementById('navbar-root');
   if (!root) return null;
+  root.classList.add('nl-mobile-bar');
 
-  const auth = await getCurrentAuth();
+  renderSidebar(null);
+  let auth = { session: null, user: null, profile: null, error: null };
+  try {
+    auth = await getCurrentAuth();
+  } catch {
+    // Keep guest sidebar if auth check fails
+  }
+  renderSidebar(auth);
 
   const render = () => {
     root.textContent = '';

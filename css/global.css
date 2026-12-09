@@ -992,11 +992,122 @@ dialog.app-dialog::backdrop {
 }
 
 @media print {
-  .site-header {
+  .site-header,
+  .nl-sidebar,
+  .nl-mobile-bar {
     display: none !important;
   }
-  body {
+  body,
+  body.nl-has-sidebar {
+    display: block !important;
     background: #fff !important;
     color: #000 !important;
+  }
+}
+
+/* Unified Left Sidebar Shell across all portals */
+.nl-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background-color: var(--color-surface);
+  border-inline-end: 3px solid var(--color-border);
+  position: sticky;
+  inset-block-start: 0;
+  block-size: 100dvh;
+  overflow-y: auto;
+  z-index: 35;
+}
+
+.nl-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block-end: var(--space-4);
+  border-block-end: 2px solid var(--color-border-subtle);
+  text-decoration: none;
+  color: var(--color-text);
+}
+
+.nl-sidebar-brand:hover {
+  text-decoration: none;
+  color: var(--color-primary);
+}
+
+.nl-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+}
+
+.nl-sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 42px;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-weight: 700;
+  font-size: var(--text-sm);
+  text-decoration: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.nl-sidebar-link:hover {
+  background-color: var(--color-surface-muted);
+  text-decoration: none;
+}
+
+.nl-sidebar-link[aria-current="page"] {
+  background-color: var(--color-primary);
+  color: #fffdf8;
+  border-color: var(--color-border);
+  box-shadow: 2px 2px 0 var(--color-border);
+}
+
+.nl-sidebar-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block-start: var(--space-4);
+  border-block-start: 2px solid var(--color-border-subtle);
+}
+
+.nl-sidebar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (min-width: 960px) {
+  body.nl-has-sidebar {
+    display: grid;
+    grid-template-columns: 16.5rem minmax(0, 1fr);
+    align-items: start;
+  }
+  body.nl-has-sidebar > .nl-sidebar {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  body.nl-has-sidebar > .page-main {
+    grid-column: 2;
+    grid-row: 1;
+    min-inline-size: 0;
+  }
+  body.nl-has-sidebar > .nl-mobile-bar {
+    display: none;
+  }
+}
+
+@media (max-width: 959px) {
+  .nl-sidebar {
+    display: none;
+  }
+  .nl-mobile-bar {
+    display: block;
   }
 }

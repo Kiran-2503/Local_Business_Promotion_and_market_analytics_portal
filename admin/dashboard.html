@@ -3,9 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-i18n-title="dashboard.adminTitle">Admin Dashboard | Local Business Portal</title>
+  <title data-i18n-title="admin.controlCenter">Admin Control Center | NammaLocal</title>
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/global.css">
+  <link rel="stylesheet" href="../css/owner.css">
+  <link rel="stylesheet" href="../css/admin.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
   <div id="navbar-root"></div>
@@ -14,81 +17,172 @@
     <div class="container">
       <div id="dash-loading" class="card loading-state" data-i18n="dashboard.loading">Checking your session...</div>
       <div id="dash-error" class="alert alert-error" role="status" aria-live="polite" hidden></div>
+      <div id="dash-alert" class="alert" role="status" aria-live="polite" hidden></div>
 
       <section id="dash-content" hidden>
         <div class="section-header">
           <div>
-            <h1 class="card-title" data-i18n="dashboard.adminTitle">Admin Dashboard</h1>
-            <p class="card-subtitle" data-i18n="dashboard.adminSubtitle">Review business applications and manage approvals.</p>
+            <h1 class="card-title" data-i18n="admin.controlCenter">Admin Control Center</h1>
+            <p class="card-subtitle" style="margin-bottom: 0;" data-i18n="dashboard.adminSubtitle">Review business applications and manage approvals.</p>
           </div>
-          <button id="dash-logout" type="button" class="btn btn-outline btn-sm" data-i18n="dashboard.logoutBtn">Logout</button>
+          <a href="applications.html" class="btn btn-primary btn-sm">
+            <span data-i18n="admin.reviewQueue">Review Queue</span>
+            (<span id="queue-count">0</span>)
+          </a>
         </div>
 
+        <!-- 5 KPI Cards -->
         <div class="stats-grid">
-          <div class="stat-card cb-tile cb-sky">
-            <div class="cb-tile-head" data-i18n="admin.usersCount">Total Users</div>
-            <div id="stat-users" class="stat-value cb-tile-value">0</div>
-          </div>
           <div class="stat-card">
-            <div class="stat-label" data-i18n="admin.totalCount">Total Applications</div>
+            <div class="app-card-header" style="margin-bottom: var(--space-1);">
+              <span class="stat-label" data-i18n="admin.usersCount">Total Users</span>
+              <i data-lucide="users" aria-hidden="true"></i>
+            </div>
+            <div id="stat-users" class="stat-value">0</div>
+            <p id="stat-users-sub" class="field-hint" style="margin: var(--space-2) 0 0;">-</p>
+          </div>
+
+          <div class="stat-card">
+            <div class="app-card-header" style="margin-bottom: var(--space-1);">
+              <span class="stat-label" data-i18n="admin.totalCount">Total Applications</span>
+              <i data-lucide="store" aria-hidden="true"></i>
+            </div>
             <div id="stat-total" class="stat-value">0</div>
+            <p id="stat-localities-sub" class="field-hint" style="margin: var(--space-2) 0 0;">-</p>
           </div>
-          <div class="stat-card cb-tile cb-lemon">
-            <div class="cb-tile-head" data-i18n="admin.pendingCount">Pending</div>
-            <div id="stat-pending" class="stat-value cb-tile-value">0</div>
+
+          <div class="stat-card nl-tile-accent">
+            <div class="app-card-header" style="margin-bottom: var(--space-1);">
+              <span class="stat-label" data-i18n="admin.pendingCount">Pending</span>
+              <i data-lucide="hourglass" aria-hidden="true"></i>
+            </div>
+            <div id="stat-pending" class="stat-value">0</div>
+            <p class="field-hint" style="margin: var(--space-2) 0 0;" data-i18n="admin.awaitingVerification">Awaiting verification</p>
           </div>
-          <div class="stat-card cb-tile cb-mint">
-            <div class="cb-tile-head" data-i18n="admin.approvedCount">Approved</div>
-            <div id="stat-approved" class="stat-value cb-tile-value">0</div>
+
+          <div class="stat-card nl-tile-secondary">
+            <div class="app-card-header" style="margin-bottom: var(--space-1);">
+              <span class="stat-label" data-i18n="admin.approvedCount">Approved</span>
+              <i data-lucide="check-circle-2" aria-hidden="true"></i>
+            </div>
+            <div id="stat-approved" class="stat-value">0</div>
+            <p class="field-hint" style="margin: var(--space-2) 0 0;" data-i18n="admin.liveOnMarketplace">Live on marketplace</p>
           </div>
-          <div class="stat-card cb-tile cb-coral">
-            <div class="cb-tile-head" data-i18n="admin.rejectedCount">Rejected</div>
-            <div id="stat-rejected" class="stat-value cb-tile-value">0</div>
+
+          <div class="stat-card nl-tile-primary">
+            <div class="app-card-header" style="margin-bottom: var(--space-1);">
+              <span class="stat-label" data-i18n="admin.rejectedCount">Rejected</span>
+              <i data-lucide="ban" aria-hidden="true"></i>
+            </div>
+            <div id="stat-rejected" class="stat-value">0</div>
+            <p class="field-hint" style="margin: var(--space-2) 0 0;" data-i18n="admin.feedbackSent">Feedback sent</p>
           </div>
         </div>
 
-        <div class="form-grid">
-          <div class="card">
-            <h2 class="card-title" data-i18n="admin.applicationsTitle">Business Applications</h2>
-            <p class="card-subtitle" data-i18n="dashboard.adminSubtitle">Review business applications and manage approvals.</p>
-            <a href="applications.html" class="btn btn-primary" data-i18n="admin.applicationsLink">Review Applications</a>
-          </div>
-          <div class="card">
-            <h2 class="card-title" data-i18n="admin.businessesTitle">Manage Businesses</h2>
-            <p class="card-subtitle" data-i18n="admin.businessesSubtitle">Search, inspect, approve, reject, or remove business listings.</p>
-            <a href="businesses.html" class="btn btn-outline" data-i18n="admin.businessesLink">Manage Businesses</a>
-          </div>
-          <div class="card">
-            <h2 class="card-title" data-i18n="admin.usersTitle">Manage Users</h2>
-            <p class="card-subtitle" data-i18n="admin.usersSubtitle">View registered customers, shop owners, and admins.</p>
-            <a href="users.html" class="btn btn-outline" data-i18n="admin.usersLink">Manage Users</a>
-          </div>
-          <div class="card">
-            <h2 class="card-title" data-i18n="admin.categoriesTitle">Manage Categories</h2>
-            <p class="card-subtitle" data-i18n="admin.categoriesSubtitle">Create, edit, activate, or remove business categories.</p>
-            <a href="categories.html" class="btn btn-outline" data-i18n="admin.categoriesLink">Manage Categories</a>
-          </div>
-          <div class="card">
-            <h2 class="card-title" data-i18n="admin.reviewsTitle">Manage Reviews</h2>
-            <p class="card-subtitle" data-i18n="admin.reviewsSubtitle">Review customer feedback and hide abusive reviews.</p>
-            <a href="reviews.html" class="btn btn-outline" data-i18n="admin.reviewsLink">Manage Reviews</a>
+        <!-- Middle 2-Column Section -->
+        <div class="nl-admin-mid">
+          <section class="card">
+            <div class="app-card-header">
+              <h2 class="card-title" data-i18n="admin.listedByCategory">Listed Shops by Category</h2>
+              <a href="categories.html" data-i18n="admin.categoriesLink">Manage Categories</a>
+            </div>
+            <div id="cat-bars" class="nl-cat-bars"></div>
+          </section>
+
+          <div class="nl-admin-quick-grid">
+            <a href="businesses.html" class="card" style="text-decoration: none; color: inherit;">
+              <i data-lucide="store" aria-hidden="true" style="margin-bottom: var(--space-2);"></i>
+              <h3 class="card-title" style="font-size: var(--text-lg);" data-i18n="admin.businessesTitle">Manage Businesses</h3>
+              <p class="field-hint" style="margin: 0;" data-i18n="admin.businessesSubtitle">Search, inspect, approve, reject, or remove business listings.</p>
+            </a>
+            <a href="users.html" class="card" style="text-decoration: none; color: inherit;">
+              <i data-lucide="users" aria-hidden="true" style="margin-bottom: var(--space-2);"></i>
+              <h3 class="card-title" style="font-size: var(--text-lg);" data-i18n="admin.usersTitle">Manage Users</h3>
+              <p class="field-hint" style="margin: 0;" data-i18n="admin.usersSubtitle">View registered customers, shop owners, and admins.</p>
+            </a>
+            <a href="categories.html" class="card" style="text-decoration: none; color: inherit;">
+              <i data-lucide="layers" aria-hidden="true" style="margin-bottom: var(--space-2);"></i>
+              <h3 class="card-title" style="font-size: var(--text-lg);" data-i18n="admin.categoriesTitle">Manage Categories</h3>
+              <p class="field-hint" style="margin: 0;" data-i18n="admin.categoriesSubtitle">Create, edit, activate, or remove business categories.</p>
+            </a>
+            <a href="reviews.html" class="card" style="text-decoration: none; color: inherit;">
+              <i data-lucide="message-square" aria-hidden="true" style="margin-bottom: var(--space-2);"></i>
+              <h3 class="card-title" style="font-size: var(--text-lg);" data-i18n="admin.reviewsTitle">Manage Reviews</h3>
+              <p class="field-hint" style="margin: 0;" data-i18n="admin.reviewsSubtitle">Review customer feedback and hide abusive reviews.</p>
+            </a>
           </div>
         </div>
+
+        <!-- Bottom Pending Applications Table -->
+        <section class="card">
+          <div class="section-header">
+            <div>
+              <h2 class="card-title" data-i18n="admin.pendingTitle">Pending Business Applications</h2>
+              <p class="card-subtitle" style="margin-bottom: 0;" data-i18n="admin.pendingSubtitle">Verify shop details before publishing to the customer marketplace.</p>
+            </div>
+            <div class="field" style="margin-bottom: 0; min-inline-size: 16rem;">
+              <label for="pending-search" class="visually-hidden" data-i18n="admin.filterShopOrOwner">Filter by shop or owner...</label>
+              <input id="pending-search" type="search" autocomplete="off" placeholder="Filter by shop or owner...">
+            </div>
+          </div>
+
+          <div id="pending-empty" class="loading-state" data-i18n="admin.noPending" hidden>No pending applications.</div>
+          <div id="pending-table-wrap" class="nl-table-wrap">
+            <table class="nl-table">
+              <thead>
+                <tr>
+                  <th data-i18n="admin.colBusiness">Business</th>
+                  <th data-i18n="admin.colCategory">Category</th>
+                  <th data-i18n="admin.colLocality">Locality</th>
+                  <th data-i18n="admin.colStatus">Status</th>
+                  <th data-i18n="admin.colActions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="pending-tbody"></tbody>
+            </table>
+          </div>
+        </section>
       </section>
     </div>
   </main>
 
+  <!-- Reject Reason Modal -->
+  <dialog id="reject-dialog" class="app-dialog">
+    <h2 id="reject-biz-name" class="card-title"></h2>
+    <div id="reject-alert" class="alert alert-error" role="status" hidden></div>
+    <form id="reject-form" method="dialog" novalidate>
+      <div class="field">
+        <label for="reject-reason-input" data-i18n="admin.rejectReasonPrompt">Rejection Reason (required)</label>
+        <textarea id="reject-reason-input" rows="3" required></textarea>
+      </div>
+      <div class="actions-row">
+        <button id="reject-confirm-btn" type="submit" class="btn btn-danger btn-sm" data-i18n="admin.confirmRejectBtn">Confirm Rejection</button>
+        <button id="reject-cancel-btn" type="button" class="btn btn-outline btn-sm" data-i18n="admin.closeBtn">Close</button>
+      </div>
+    </form>
+  </dialog>
+
   <script type="module">
-    import { initNavbar, setAlert } from '../js/utils/ui.js';
+    import { initNavbar, setAlert, animateCount } from '../js/utils/ui.js';
     import { t } from '../js/utils/i18n.js';
-    import { requireAuth, logoutUser } from '../js/auth/auth.js';
-    import { getApplicationCounts, getUserCounts } from '../js/services/adminService.js';
+    import { requireAuth } from '../js/auth/auth.js';
+    import { getUserCounts, getAllApplications, approveBusiness, rejectBusiness } from '../js/services/adminService.js';
 
     await initNavbar('dashboard');
 
     const loadingEl = document.getElementById('dash-loading');
     const errorEl = document.getElementById('dash-error');
+    const alertEl = document.getElementById('dash-alert');
     const contentEl = document.getElementById('dash-content');
+    const pendingSearch = document.getElementById('pending-search');
+    const rejectDialog = document.getElementById('reject-dialog');
+    const rejectForm = document.getElementById('reject-form');
+    const rejectAlert = document.getElementById('reject-alert');
+    const rejectReasonInput = document.getElementById('reject-reason-input');
+
+    let allBusinesses = [];
+    let userCountsData = { total: 0, customer: 0, owner: 0 };
+    let rejectingBusinessId = null;
 
     const auth = await requireAuth(['admin']);
     if (!auth) {
@@ -97,23 +191,190 @@
       loadingEl.hidden = true;
       setAlert(errorEl, t('auth.errorProfileMissing'), 'error');
     } else {
-      document.getElementById('dash-logout').addEventListener('click', () => logoutUser());
+      document.getElementById('reject-cancel-btn').addEventListener('click', () => rejectDialog.close());
+      pendingSearch.addEventListener('input', renderPendingTable);
+      document.addEventListener('languagechange', () => {
+        pendingSearch.placeholder = t('admin.filterShopOrOwner');
+        renderDashboard();
+      });
 
-      const [{ counts, error }, { counts: userCounts, error: userError }] = await Promise.all([
-        getApplicationCounts(),
+      rejectForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        setAlert(rejectAlert, '');
+        const reason = rejectReasonInput.value.trim();
+        if (!reason) {
+          setAlert(rejectAlert, t('admin.rejectReasonRequired'), 'error');
+          rejectReasonInput.focus();
+          return;
+        }
+        const { error } = await rejectBusiness(rejectingBusinessId, reason);
+        if (error) {
+          setAlert(rejectAlert, error.message || t('auth.errorGeneric'), 'error');
+          return;
+        }
+        rejectDialog.close();
+        setAlert(alertEl, t('admin.rejectedSuccess'), 'success');
+        await loadDashboard();
+      });
+
+      await loadDashboard();
+    }
+
+    async function loadDashboard() {
+      const [{ counts: uCounts, error: userError }, { data: apps, error: appsError }] = await Promise.all([
         getUserCounts(),
+        getAllApplications('all'),
       ]);
       loadingEl.hidden = true;
 
-      if (error || userError) {
-        setAlert(errorEl, (error || userError).message || t('auth.errorGeneric'), 'error');
-      } else {
-        document.getElementById('stat-users').textContent = String(userCounts.total);
-        document.getElementById('stat-total').textContent = String(counts.total);
-        document.getElementById('stat-pending').textContent = String(counts.pending);
-        document.getElementById('stat-approved').textContent = String(counts.approved);
-        document.getElementById('stat-rejected').textContent = String(counts.rejected);
-        contentEl.hidden = false;
+      if (userError || appsError) {
+        setAlert(errorEl, (userError || appsError).message || t('auth.errorGeneric'), 'error');
+        return;
+      }
+
+      userCountsData = uCounts;
+      allBusinesses = apps;
+      contentEl.hidden = false;
+      pendingSearch.placeholder = t('admin.filterShopOrOwner');
+      renderDashboard();
+    }
+
+    function renderDashboard() {
+      const pending = allBusinesses.filter((b) => b.status === 'pending');
+      const approved = allBusinesses.filter((b) => b.status === 'approved');
+      const rejected = allBusinesses.filter((b) => b.status === 'rejected');
+      const localities = new Set(allBusinesses.map((b) => b.locality).filter(Boolean));
+
+      animateCount(document.getElementById('stat-users'), userCountsData.total);
+      animateCount(document.getElementById('stat-total'), allBusinesses.length);
+      animateCount(document.getElementById('stat-pending'), pending.length);
+      animateCount(document.getElementById('stat-approved'), approved.length);
+      animateCount(document.getElementById('stat-rejected'), rejected.length);
+
+      document.getElementById('queue-count').textContent = String(pending.length);
+      document.getElementById('stat-users-sub').textContent = `${userCountsData.customer} ${t('admin.customersLabel')} · ${userCountsData.owner} ${t('admin.ownersLabel')}`;
+      document.getElementById('stat-localities-sub').textContent = `${localities.size} ${t('admin.acrossLocalities')}`;
+
+      renderCategoryBars();
+      renderPendingTable();
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderCategoryBars() {
+      const wrap = document.getElementById('cat-bars');
+      wrap.textContent = '';
+      const byCat = new Map();
+      for (const b of allBusinesses) {
+        const name = b.categories?.name || t('shop.other');
+        byCat.set(name, (byCat.get(name) || 0) + 1);
+      }
+      const sorted = Array.from(byCat.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      if (!sorted.length) {
+        wrap.appendChild(document.createTextNode(t('admin.emptyBusinesses')));
+        return;
+      }
+      const max = sorted[0][1] || 1;
+      for (const [name, count] of sorted) {
+        const row = document.createElement('div');
+        const head = document.createElement('div');
+        head.className = 'nl-cat-bar-head';
+        const left = document.createElement('span');
+        left.textContent = name;
+        const right = document.createElement('span');
+        right.textContent = `${count} ${t('admin.shopsLabel')}`;
+        head.append(left, right);
+
+        const track = document.createElement('div');
+        track.className = 'nl-cat-bar-track';
+        const fill = document.createElement('div');
+        fill.className = 'nl-cat-bar-fill';
+        fill.style.width = `${Math.round((count / max) * 100)}%`;
+        track.appendChild(fill);
+        row.append(head, track);
+        wrap.appendChild(row);
+      }
+    }
+
+    function renderPendingTable() {
+      const tbody = document.getElementById('pending-tbody');
+      const emptyEl = document.getElementById('pending-empty');
+      const tableWrap = document.getElementById('pending-table-wrap');
+      tbody.textContent = '';
+
+      const q = pendingSearch.value.trim().toLowerCase();
+      const pending = allBusinesses
+        .filter((b) => b.status === 'pending')
+        .filter((b) => !q || [b.name, b.owner_name, b.locality].filter(Boolean).some((v) => v.toLowerCase().includes(q)));
+
+      if (!pending.length) {
+        emptyEl.hidden = false;
+        tableWrap.hidden = true;
+        return;
+      }
+
+      emptyEl.hidden = true;
+      tableWrap.hidden = false;
+
+      for (const biz of pending) {
+        const tr = document.createElement('tr');
+
+        const tdBiz = document.createElement('td');
+        const strong = document.createElement('strong');
+        strong.textContent = biz.name;
+        const sub = document.createElement('div');
+        sub.className = 'field-hint';
+        sub.textContent = `${biz.owner_name} · ${biz.phone}`;
+        tdBiz.append(strong, sub);
+
+        const tdCat = document.createElement('td');
+        tdCat.textContent = biz.categories?.name || '-';
+
+        const tdLoc = document.createElement('td');
+        tdLoc.textContent = biz.locality || '-';
+
+        const tdStatus = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = 'badge badge-pending';
+        badge.textContent = t('status.pending');
+        tdStatus.appendChild(badge);
+
+        const tdAct = document.createElement('td');
+        const row = document.createElement('div');
+        row.className = 'actions-row';
+        row.style.marginTop = '0';
+
+        const appBtn = document.createElement('button');
+        appBtn.type = 'button';
+        appBtn.className = 'btn btn-success btn-sm';
+        appBtn.textContent = t('admin.approveBtn');
+        appBtn.addEventListener('click', async () => {
+          appBtn.disabled = true;
+          const { error } = await approveBusiness(biz.id);
+          if (error) {
+            appBtn.disabled = false;
+            setAlert(alertEl, error.message || t('auth.errorGeneric'), 'error');
+            return;
+          }
+          setAlert(alertEl, t('admin.approvedSuccess'), 'success');
+          await loadDashboard();
+        });
+
+        const rejBtn = document.createElement('button');
+        rejBtn.type = 'button';
+        rejBtn.className = 'btn btn-danger btn-sm';
+        rejBtn.textContent = t('admin.rejectBtn');
+        rejBtn.addEventListener('click', () => {
+          rejectingBusinessId = biz.id;
+          document.getElementById('reject-biz-name').textContent = biz.name;
+          rejectReasonInput.value = '';
+          setAlert(rejectAlert, '');
+          rejectDialog.showModal();
+        });
+
+        row.append(appBtn, rejBtn);
+        tdAct.appendChild(row);
+        tr.append(tdBiz, tdCat, tdLoc, tdStatus, tdAct);
+        tbody.appendChild(tr);
       }
     }
   </script>

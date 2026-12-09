@@ -3,135 +3,126 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-i18n-title="dashboard.ownerTitle">Owner Dashboard | Local Business Portal</title>
+  <title data-i18n-title="dashboard.ownerTitle">Owner Dashboard | NammaLocal</title>
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/global.css">
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
-<body class="cb-dash" data-theme="light">
-  <div class="cb-mesh" aria-hidden="true"><i></i><i></i><i></i></div>
+<body>
   <div id="navbar-root"></div>
 
   <main class="page-main">
     <div class="container">
-      <div id="dash-loading" class="cb-pane loading-state" data-i18n="dashboard.loading">Checking your session...</div>
+      <div id="dash-loading" class="card loading-state" data-i18n="dashboard.loading">Checking your session...</div>
       <div id="dash-error" class="alert alert-error" role="status" aria-live="polite" hidden></div>
 
       <section id="dash-content" hidden>
-        <div class="section-header" style="margin-bottom: var(--space-5);">
+        <div class="section-header">
           <div>
             <h1 class="card-title" data-i18n="dashboard.ownerTitle">Owner Dashboard</h1>
-            <p class="card-subtitle" data-i18n="dashboard.ownerSubtitle">Manage your business registration and approval status.</p>
+            <p class="card-subtitle" style="margin-bottom: 0;" data-i18n="dashboard.ownerSubtitle">Manage your business registration and approval status.</p>
           </div>
-          <div class="actions-row" style="margin-top: 0;">
-            <button id="theme-toggle" type="button" class="cb-btn" aria-pressed="false">
-              <span id="theme-toggle-icon" aria-hidden="true" style="display: inline-flex;"></span>
-              <span id="theme-toggle-label" data-i18n="dashboard.themeDark">Dark</span>
-            </button>
-            <button id="dash-logout" type="button" class="cb-btn" data-i18n="dashboard.logoutBtn">Logout</button>
-          </div>
+          <a href="business-profile.html" id="header-edit-link" class="btn btn-outline btn-sm" data-i18n="business.editBtn" hidden>Edit Business Details</a>
         </div>
 
         <!-- Empty state: no business registered yet -->
-        <div id="no-business-card" class="cb-pane" hidden>
+        <div id="no-business-card" class="card nl-tile-accent" hidden>
           <h2 class="card-title" data-i18n="business.noBusinessTitle">Register Your Business</h2>
           <p class="card-subtitle" data-i18n="business.noBusinessText">You haven't registered a business yet. Submit your shop details for admin approval.</p>
           <div class="actions-row">
-            <a href="business-profile.html" class="cb-btn cb-btn-ink" data-i18n="business.registerBtn">Register Business</a>
+            <a href="business-profile.html" class="btn btn-primary" data-i18n="business.registerBtn">Register Business</a>
           </div>
         </div>
 
         <!-- Submitted business details -->
         <div id="business-card" hidden>
-          <div class="actions-row" style="margin-bottom: var(--space-4);">
-            <a class="cb-btn cb-btn-ink" href="billing.html">
+          <div class="actions-row" style="margin-top: 0; margin-bottom: var(--space-5);">
+            <a class="btn btn-primary btn-sm" href="billing.html">
               <i data-lucide="receipt" aria-hidden="true"></i>
               <span data-i18n="shop.billing">New bill</span>
             </a>
-            <a class="cb-btn" href="products.html">
+            <a class="btn btn-outline btn-sm" href="products.html">
               <i data-lucide="package" aria-hidden="true"></i>
               <span data-i18n="shop.products">Products</span>
             </a>
-            <a class="cb-btn" href="sales.html">
+            <a class="btn btn-outline btn-sm" href="sales.html">
               <i data-lucide="file-text" aria-hidden="true"></i>
               <span data-i18n="shop.sales">Sales</span>
             </a>
-            <a class="cb-btn" href="analytics.html">
+            <a class="btn btn-outline btn-sm" href="analytics.html">
               <i data-lucide="bar-chart-3" aria-hidden="true"></i>
               <span data-i18n="shop.analytics">Analytics</span>
             </a>
-            <a class="cb-btn" href="offers.html">
+            <a class="btn btn-outline btn-sm" href="offers.html">
               <i data-lucide="tag" aria-hidden="true"></i>
               <span data-i18n="shop.offers">Offers</span>
             </a>
-            <a class="cb-btn" href="qr.html">
+            <a class="btn btn-outline btn-sm" href="qr.html">
               <i data-lucide="qr-code" aria-hidden="true"></i>
               <span data-i18n="shop.qr">Shop QR</span>
             </a>
           </div>
 
-          <!-- 4 Corbel-inspired summary/action tiles -->
-          <div class="cb-tiles-grid">
-            <article class="cb-tile cb-sky">
-              <div class="cb-tile-head">
-                <span data-i18n="dashboard.tileStatusLabel">Shop Status</span>
+          <!-- 4 Clean Signboard Blocks -->
+          <div class="stats-grid">
+            <article class="stat-card nl-tile-accent">
+              <div class="app-card-header" style="margin-bottom: var(--space-2);">
+                <span class="stat-label" data-i18n="dashboard.tileStatusLabel">Shop Status</span>
                 <i data-lucide="store" aria-hidden="true"></i>
               </div>
-              <div id="tile-status-value" class="cb-tile-value">-</div>
-              <p id="tile-category-name" class="cb-tile-desc">-</p>
-              <div class="cb-tile-foot">
-                <a id="tile-edit-link" href="business-profile.html" class="cb-tile-link" data-i18n="business.editBtn">Edit Business Details</a>
-              </div>
+              <div id="tile-status-value" class="stat-value">-</div>
+              <p id="tile-category-name" class="field-hint" style="margin: var(--space-2) 0 var(--space-3);">-</p>
+              <a id="tile-edit-link" href="business-profile.html" data-i18n="business.editBtn">Edit Business Details</a>
             </article>
 
-            <article class="cb-tile cb-mint">
-              <div class="cb-tile-head">
-                <span data-i18n="dashboard.tileBillingLabel">Billing &amp; Sales</span>
+            <article class="stat-card nl-tile-secondary">
+              <div class="app-card-header" style="margin-bottom: var(--space-2);">
+                <span class="stat-label" data-i18n="dashboard.tileBillingLabel">Billing &amp; Sales</span>
                 <i data-lucide="shopping-cart" aria-hidden="true"></i>
               </div>
-              <div class="cb-tile-value" data-i18n="shop.billing">New bill</div>
-              <p class="cb-tile-desc" data-i18n="dashboard.tileBillingDesc">Create bills, print receipts, and view sales history.</p>
-              <div class="cb-tile-foot">
-                <a href="billing.html" class="cb-tile-link" data-i18n="shop.billing">New bill</a>
-                <a href="sales.html" class="cb-tile-link" data-i18n="shop.sales">Sales</a>
+              <div class="stat-value" data-i18n="shop.billing">New bill</div>
+              <p class="field-hint" style="margin: var(--space-2) 0 var(--space-3);" data-i18n="dashboard.tileBillingDesc">Create bills, print receipts, and view sales history.</p>
+              <div class="actions-row" style="margin-top: 0;">
+                <a href="billing.html" data-i18n="shop.billing">New bill</a>
+                <a href="sales.html" data-i18n="shop.sales">Sales</a>
               </div>
             </article>
 
-            <article class="cb-tile cb-lemon">
-              <div class="cb-tile-head">
-                <span data-i18n="dashboard.tileCatalogueLabel">Catalogue &amp; Offers</span>
-                <i data-lucide="sparkles" aria-hidden="true"></i>
+            <article class="stat-card nl-tile-primary">
+              <div class="app-card-header" style="margin-bottom: var(--space-2);">
+                <span class="stat-label" data-i18n="dashboard.tileCatalogueLabel">Catalogue &amp; Offers</span>
+                <i data-lucide="package" aria-hidden="true"></i>
               </div>
-              <div class="cb-tile-value" data-i18n="shop.products">Products</div>
-              <p class="cb-tile-desc" data-i18n="dashboard.tileCatalogueDesc">Manage products, prices, offers, and shop QR.</p>
-              <div class="cb-tile-foot">
-                <a href="products.html" class="cb-tile-link" data-i18n="shop.products">Products</a>
-                <a href="offers.html" class="cb-tile-link" data-i18n="shop.offers">Offers</a>
+              <div class="stat-value" data-i18n="shop.products">Products</div>
+              <p class="field-hint" style="margin: var(--space-2) 0 var(--space-3);" data-i18n="dashboard.tileCatalogueDesc">Manage products, prices, offers, and shop QR.</p>
+              <div class="actions-row" style="margin-top: 0;">
+                <a href="products.html" data-i18n="shop.products">Products</a>
+                <a href="offers.html" data-i18n="shop.offers">Offers</a>
               </div>
             </article>
 
-            <article class="cb-tile cb-coral">
-              <div class="cb-tile-head">
-                <span data-i18n="dashboard.tileInsightsLabel">Analytics &amp; Ledger</span>
+            <article class="stat-card">
+              <div class="app-card-header" style="margin-bottom: var(--space-2);">
+                <span class="stat-label" data-i18n="dashboard.tileInsightsLabel">Analytics &amp; Ledger</span>
                 <i data-lucide="trending-up" aria-hidden="true"></i>
               </div>
-              <div class="cb-tile-value" data-i18n="shop.analytics">Analytics</div>
-              <p class="cb-tile-desc" data-i18n="dashboard.tileInsightsDesc">Track charts, udhaar balances, and expenses.</p>
-              <div class="cb-tile-foot">
-                <a href="analytics.html" class="cb-tile-link" data-i18n="shop.analytics">Analytics</a>
-                <a href="udhaar.html" class="cb-tile-link" data-i18n="shop.udhaar">Udhaar</a>
-                <a href="expenses.html" class="cb-tile-link" data-i18n="shop.expenses">Expenses</a>
+              <div class="stat-value" data-i18n="shop.analytics">Analytics</div>
+              <p class="field-hint" style="margin: var(--space-2) 0 var(--space-3);" data-i18n="dashboard.tileInsightsDesc">Track charts, udhaar balances, and expenses.</p>
+              <div class="actions-row" style="margin-top: 0;">
+                <a href="analytics.html" data-i18n="shop.analytics">Analytics</a>
+                <a href="udhaar.html" data-i18n="shop.udhaar">Udhaar</a>
+                <a href="expenses.html" data-i18n="shop.expenses">Expenses</a>
               </div>
             </article>
           </div>
 
-          <div class="cb-split-grid">
-            <!-- Left dark-ocean card: Shop Profile & Status -->
-            <section class="cb-ocean">
+          <div class="form-grid" style="align-items: start;">
+            <!-- Block 1: Shop Profile & Status -->
+            <section class="card">
               <div class="app-card-header">
                 <div>
                   <h2 id="biz-name" class="card-title"></h2>
-                  <p id="biz-category" class="card-subtitle"></p>
+                  <p id="biz-category" class="card-subtitle" style="margin-bottom: 0;"></p>
                 </div>
                 <span id="biz-status-badge" class="badge"></span>
               </div>
@@ -146,7 +137,7 @@
                 <img id="biz-image" alt="">
               </div>
 
-              <div class="detail-grid" style="margin-top: var(--space-4);">
+              <div class="detail-grid">
                 <div class="detail-item">
                   <span class="detail-label" data-i18n="business.ownerNameLabel">Owner Name</span>
                   <span id="biz-owner-name" class="detail-value"></span>
@@ -162,13 +153,13 @@
               </div>
 
               <div class="actions-row">
-                <a id="biz-edit-link" href="business-profile.html" class="cb-btn cb-btn-ink"></a>
+                <a id="biz-edit-link" href="business-profile.html" class="btn btn-primary btn-sm"></a>
               </div>
             </section>
 
-            <!-- Right glass pane: Location & Operating Hours -->
-            <section class="cb-pane">
-              <h3 data-i18n="dashboard.locationHeading">Location &amp; About</h3>
+            <!-- Block 2: Location & Operating Hours -->
+            <section class="card">
+              <h3 class="card-title" data-i18n="dashboard.locationHeading">Location &amp; About</h3>
               <div class="detail-grid" style="margin-bottom: var(--space-5);">
                 <div class="detail-item">
                   <span class="detail-label" data-i18n="business.localityLabel">Locality / Area</span>
@@ -194,37 +185,12 @@
   </main>
 
   <script type="module">
-    import { initNavbar, setAlert, getTheme, applyTheme as setGlobalTheme } from '../js/utils/ui.js';
+    import { initNavbar, setAlert } from '../js/utils/ui.js';
     import { t } from '../js/utils/i18n.js';
-    import { requireAuth, logoutUser } from '../js/auth/auth.js';
+    import { requireAuth } from '../js/auth/auth.js';
     import { getOwnerBusiness } from '../js/services/businessService.js';
 
-    const themeToggle = document.getElementById('theme-toggle');
-    const themeIconWrap = document.getElementById('theme-toggle-icon');
-    const themeLabel = document.getElementById('theme-toggle-label');
-
-    function syncDashTheme(theme) {
-      const next = theme === 'dark' ? 'dark' : 'light';
-      document.body.dataset.theme = next;
-      themeToggle.setAttribute('aria-pressed', String(next === 'dark'));
-      const key = next === 'dark' ? 'dashboard.themeLight' : 'dashboard.themeDark';
-      themeLabel.setAttribute('data-i18n', key);
-      themeLabel.textContent = t(key, next === 'dark' ? 'Light' : 'Dark');
-      const iconEl = document.createElement('i');
-      iconEl.setAttribute('data-lucide', next === 'dark' ? 'sun' : 'moon');
-      iconEl.setAttribute('aria-hidden', 'true');
-      themeIconWrap.replaceChildren(iconEl);
-      if (window.lucide) window.lucide.createIcons();
-    }
-
     await initNavbar('dashboard');
-    syncDashTheme(getTheme());
-
-    themeToggle.addEventListener('click', () => {
-      const next = getTheme() === 'dark' ? 'light' : 'dark';
-      setGlobalTheme(next);
-    });
-    document.addEventListener('themechange', (e) => syncDashTheme(e.detail?.theme || getTheme()));
 
     const loadingEl = document.getElementById('dash-loading');
     const errorEl = document.getElementById('dash-error');
@@ -238,8 +204,6 @@
       loadingEl.hidden = true;
       setAlert(errorEl, t('auth.errorProfileMissing'), 'error');
     } else {
-      document.getElementById('dash-logout').addEventListener('click', () => logoutUser());
-
       const { data: business, error } = await getOwnerBusiness(auth.user.id);
       loadingEl.hidden = true;
 
@@ -254,7 +218,6 @@
           renderBusiness(business);
         }
         document.addEventListener('languagechange', () => {
-          syncDashTheme(getTheme());
           if (currentBusiness) renderBusiness(currentBusiness);
         });
       }
@@ -303,13 +266,13 @@
       }
 
       const editKey = biz.status === 'rejected' ? 'business.editResubmitBtn' : 'business.editBtn';
-      const editLink = document.getElementById('biz-edit-link');
-      editLink.setAttribute('data-i18n', editKey);
-      editLink.textContent = t(editKey);
-
-      const tileEditLink = document.getElementById('tile-edit-link');
-      tileEditLink.setAttribute('data-i18n', editKey);
-      tileEditLink.textContent = t(editKey);
+      for (const id of ['biz-edit-link', 'tile-edit-link', 'header-edit-link']) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        el.hidden = false;
+        el.setAttribute('data-i18n', editKey);
+        el.textContent = t(editKey);
+      }
 
       const hoursList = document.getElementById('biz-hours-list');
       hoursList.textContent = '';
