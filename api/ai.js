@@ -165,7 +165,8 @@ export default async function handler(req, res) {
 
       const toolResult = await executeTool(call.name, call.args || {}, ctx);
       executedTools.push(call.name);
-      contents.push({ role: 'model', parts: [{ functionCall: call }] });
+      const modelContent = response.candidates?.[0]?.content || { role: 'model', parts: [{ functionCall: call }] };
+      contents.push(modelContent);
       contents.push({
         role: 'user',
         parts: [{ functionResponse: { name: call.name, response: toolResult } }],
