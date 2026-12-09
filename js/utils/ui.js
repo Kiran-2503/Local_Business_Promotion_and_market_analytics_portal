@@ -249,6 +249,24 @@ function renderSidebar(auth) {
     nav.appendChild(a);
   }
 
+  const sideSupport = document.createElement('button');
+  sideSupport.type = 'button';
+  sideSupport.className = 'nl-sidebar-link';
+  sideSupport.style.width = '100%';
+  sideSupport.style.background = 'transparent';
+  sideSupport.style.border = '0';
+  sideSupport.style.cursor = 'pointer';
+  sideSupport.style.textAlign = 'left';
+  const supIcon = document.createElement('i');
+  supIcon.setAttribute('data-lucide', 'life-buoy');
+  supIcon.setAttribute('aria-hidden', 'true');
+  const supText = document.createElement('span');
+  supText.setAttribute('data-i18n', 'support.title');
+  supText.textContent = t('support.title', 'Contact & Support');
+  sideSupport.append(supIcon, supText);
+  sideSupport.addEventListener('click', () => openSupportModal(auth));
+  nav.appendChild(sideSupport);
+
   const foot = document.createElement('div');
   foot.className = 'nl-sidebar-foot';
 
@@ -401,4 +419,123 @@ export async function initNavbar(activeKey = '') {
   render();
   initAiWidget(auth);
   return auth;
+}
+
+function openSupportModal(auth) {
+  let dialog = document.getElementById('nl-support-dialog');
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.id = 'nl-support-dialog';
+    dialog.className = 'app-dialog nl-support-dialog';
+
+    const head = document.createElement('div');
+    head.className = 'app-card-header';
+    const title = document.createElement('h2');
+    title.className = 'card-title';
+    title.setAttribute('data-i18n', 'support.title');
+    title.textContent = t('support.title', 'Contact & Support');
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn btn-outline btn-sm';
+    closeBtn.setAttribute('aria-label', t('ai.close', 'Close'));
+    closeBtn.textContent = '✕';
+    closeBtn.addEventListener('click', () => dialog.close());
+    head.append(title, closeBtn);
+
+    const sub = document.createElement('p');
+    sub.className = 'card-subtitle';
+    sub.setAttribute('data-i18n', 'support.subtitle');
+    sub.textContent = t('support.subtitle', 'Have a question, need help, or want to share feedback? Reach out to us directly.');
+
+    const alertEl = document.createElement('div');
+    alertEl.id = 'nl-support-alert';
+    alertEl.className = 'alert';
+    alertEl.setAttribute('role', 'status');
+    alertEl.hidden = true;
+
+    const form = document.createElement('form');
+    form.noValidate = true;
+
+    const mkField = (labelKey, fallback, inputEl) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'field';
+      const lbl = document.createElement('label');
+      lbl.setAttribute('data-i18n', labelKey);
+      lbl.textContent = t(labelKey, fallback);
+      wrap.append(lbl, inputEl);
+      return wrap;
+    };
+
+    const nameIn = document.createElement('input');
+    nameIn.type = 'text';
+    nameIn.required = true;
+    if (auth?.profile?.full_name) nameIn.value = auth.profile.full_name;
+
+    const emailIn = document.createElement('input');
+    emailIn.type = 'email';
+    emailIn.required = true;
+    if (auth?.profile?.email || auth?.user?.email) emailIn.value = auth.profile.email || auth.user.email;
+
+    const topicSel = document.createElement('select');
+    topicSel.required = true;
+    const topics = [
+      ['Business Listings & Approval', 'support.topicListings', 'Business Listings & Approval'],
+      ['Tech Support', 'support.topicTech', 'Tech Support'],
+      ['Feedback & Suggestions', 'support.topicFeedback', 'Feedback & Suggestions'],
+    ];
+    for (const [val, key, fb] of topics) {
+      const opt = new Option(t(key, fb), val);
+      opt.setAttribute('data-i18n', key);
+      topicSel.append(opt);
+    }
+
+    const msgIn = document.createElement('textarea');
+    msgIn.rows = 3;
+    msgIn.required = true;
+
+    const submitBtn = document.createElement('button');
+    submitBtn.type = 'submit';
+    submitBtn.className = 'btn btn-primary btn-block';
+    submitBtn.setAttribute('data-i18n', 'support.sendBtn');
+    submitBtn.textContent = t('support.sendBtn', 'Send Message');
+
+    form.append(
+      mkField('support.nameLabel', 'Your Name', nameIn),
+      mkField('support.emailLabel', 'Your Email', emailIn),
+      mkField('support.topicLabel', 'Topic', topicSel),
+      mkField('support.messageLabel', 'Message', msgIn),
+      submitBtn
+    );
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setAlert(alertEl, '');
+      if (!form.reportValidity()) return;
+      submitBtn.disabled = true;
+      try {
+        const res = await fetch('https://formsubmit.co/ajax/kiranc2503@gmail.com', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            name: nameIn.value.trim(),
+            email: emailIn.value.trim(),
+            topic: topicSel.value,
+            message: msgIn.value.trim(),
+            _subject: `[NammaLocal - ${topicSel.value}] from ${nameIn.value.trim()}`,
+          }),
+        });
+        if (!res.ok) throw new Error('Failed');
+        msgIn.value = '';
+        setAlert(alertEl, t('support.sentSuccess', 'Message sent! We will get back to you soon.'), 'success');
+      } catch {
+        setAlert(alertEl, t('support.sentError', 'Could not send message. Please try again.'), 'error');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    dialog.append(head, sub, alertEl, form);
+    document.body.appendChild(dialog);
+  }
+  dialog.showModal();
 }
