@@ -127,7 +127,7 @@ export default async function handler(req, res) {
   }));
 
   const ai = new GoogleGenAI({ apiKey });
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const tools = [{ functionDeclarations: getToolsForRole(profile.role) }];
   const systemInstruction = buildSystemInstruction(profile.role, profile, businessName, body.lang);
 
