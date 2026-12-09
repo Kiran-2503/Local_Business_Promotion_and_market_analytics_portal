@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-i18n-title="bill.title">Bill / Receipt | Local Business Portal</title>
+  <title data-i18n-title="bill.title">Bill / Receipt | NammaLocal</title>
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/global.css">
   <style>
@@ -218,7 +218,7 @@
     import { requireAuth } from '../js/auth/auth.js';
     import { getOwnerBusiness } from '../js/services/businessService.js';
 
-    const money = (n) => `₹${Number(n || 0).toFixed(2)}`;
+    const money = (n) => `â‚¹${Number(n || 0).toFixed(2)}`;
     const formatIst = (iso) => new Date(iso).toLocaleString('en-IN', {
       timeZone: 'Asia/Kolkata',
       dateStyle: 'medium',

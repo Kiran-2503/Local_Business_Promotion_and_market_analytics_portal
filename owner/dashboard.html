@@ -116,6 +116,69 @@
             </article>
           </div>
 
+          <!-- Today's Business Snapshot -->
+          <section class="card" style="margin-bottom: var(--space-5);">
+            <div class="app-card-header">
+              <div>
+                <h2 class="card-title" data-i18n="dashboard.todaySnapshotTitle">Today's Business Snapshot</h2>
+                <p class="card-subtitle" style="margin-bottom: 0;" data-i18n="dashboard.todaySnapshotSubtitle">Live summary from your bills, expenses, and inventory today.</p>
+              </div>
+              <a href="analytics.html" class="btn btn-outline btn-sm">
+                <i data-lucide="bar-chart-3" aria-hidden="true"></i>
+                <span data-i18n="shop.analytics">Analytics</span>
+              </a>
+            </div>
+            <div class="stats-grid" style="margin-bottom: 0;">
+              <div class="stat-card">
+                <div class="app-card-header" style="margin-bottom: var(--space-1);">
+                  <span class="stat-label" data-i18n="dashboard.todaySales">Today's Sales</span>
+                  <i data-lucide="indian-rupee" aria-hidden="true"></i>
+                </div>
+                <div id="snap-sales" class="stat-value">₹0</div>
+              </div>
+              <div class="stat-card">
+                <div class="app-card-header" style="margin-bottom: var(--space-1);">
+                  <span class="stat-label" data-i18n="dashboard.todayBills">Today's Bills</span>
+                  <i data-lucide="receipt" aria-hidden="true"></i>
+                </div>
+                <div id="snap-bills" class="stat-value">0</div>
+              </div>
+              <div class="stat-card">
+                <div class="app-card-header" style="margin-bottom: var(--space-1);">
+                  <span class="stat-label" data-i18n="dashboard.todayExpenses">Today's Expenses</span>
+                  <i data-lucide="trending-down" aria-hidden="true"></i>
+                </div>
+                <div id="snap-expenses" class="stat-value">₹0</div>
+              </div>
+              <div class="stat-card">
+                <div class="app-card-header" style="margin-bottom: var(--space-1);">
+                  <span class="stat-label" data-i18n="dashboard.stockAlerts">Low / Out of Stock</span>
+                  <i data-lucide="alert-triangle" aria-hidden="true"></i>
+                </div>
+                <div id="snap-stock" class="stat-value">0</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Recent Bills & Inventory Alerts -->
+          <div class="form-grid" style="align-items: start; margin-bottom: var(--space-5);">
+            <section class="card">
+              <div class="app-card-header">
+                <h2 class="card-title" style="font-size: var(--text-xl);" data-i18n="dashboard.recentBillsTitle">Recent Bills</h2>
+                <a href="sales.html" class="btn btn-outline btn-sm" data-i18n="dashboard.viewAllSales">View all sales</a>
+              </div>
+              <div id="recent-bills-list" class="nl-mini-list"></div>
+            </section>
+
+            <section class="card">
+              <div class="app-card-header">
+                <h2 class="card-title" style="font-size: var(--text-xl);" data-i18n="dashboard.stockAlertsTitle">Inventory Alerts</h2>
+                <a href="products.html" class="btn btn-outline btn-sm" data-i18n="dashboard.manageProducts">Manage products</a>
+              </div>
+              <div id="stock-alerts-list" class="nl-mini-list"></div>
+            </section>
+          </div>
+
           <div class="form-grid" style="align-items: start;">
             <!-- Block 1: Shop Profile & Status -->
             <section class="card">
@@ -189,6 +252,7 @@
     import { t } from '../js/utils/i18n.js';
     import { requireAuth } from '../js/auth/auth.js';
     import { getOwnerBusiness } from '../js/services/businessService.js';
+    import { supabase } from '../js/config/supabase.js';
 
     await initNavbar('dashboard');
 
@@ -216,9 +280,13 @@
         } else {
           currentBusiness = business;
           renderBusiness(business);
+          loadLiveSnapshot(business.id);
         }
         document.addEventListener('languagechange', () => {
-          if (currentBusiness) renderBusiness(currentBusiness);
+          if (currentBusiness) {
+            renderBusiness(currentBusiness);
+            loadLiveSnapshot(currentBusiness.id);
+          }
         });
       }
     }
@@ -300,6 +368,104 @@
         hoursList.appendChild(row);
       }
 
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    async function loadLiveSnapshot(businessId) {
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      const [billsRes, expensesRes, productsRes] = await Promise.all([
+        supabase
+          .from('bills')
+          .select('id, bill_number, total_amount, payment_type, status, created_at')
+          .eq('business_id', businessId)
+          .order('created_at', { ascending: false })
+          .limit(30),
+        supabase
+          .from('expenses')
+          .select('id, amount, expense_date')
+          .eq('business_id', businessId)
+          .eq('expense_date', today),
+        supabase
+          .from('products')
+          .select('id, name, category, price, availability, is_active')
+          .eq('business_id', businessId)
+          .eq('is_active', true),
+      ]);
+
+      const bills = billsRes.data || [];
+      const todayBills = bills.filter((b) => {
+        const d = new Date(b.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+        return d === today && b.status === 'completed';
+      });
+      const todaySalesTotal = todayBills.reduce((s, b) => s + Number(b.total_amount || 0), 0);
+      const todayExpTotal = (expensesRes.data || []).reduce((s, e) => s + Number(e.amount || 0), 0);
+      const outProducts = (productsRes.data || []).filter((p) => p.availability !== 'available');
+
+      document.getElementById('snap-sales').textContent = `₹${todaySalesTotal.toFixed(0)}`;
+      document.getElementById('snap-bills').textContent = String(todayBills.length);
+      document.getElementById('snap-expenses').textContent = `₹${todayExpTotal.toFixed(0)}`;
+      document.getElementById('snap-stock').textContent = String(outProducts.length);
+
+      const recentEl = document.getElementById('recent-bills-list');
+      recentEl.textContent = '';
+      if (!bills.length) {
+        const empty = document.createElement('p');
+        empty.className = 'field-hint';
+        empty.textContent = t('dashboard.noRecentBills');
+        recentEl.appendChild(empty);
+      } else {
+        for (const b of bills.slice(0, 5)) {
+          const row = document.createElement('div');
+          row.className = 'nl-mini-row';
+          const left = document.createElement('div');
+          const numEl = document.createElement('strong');
+          numEl.textContent = b.bill_number;
+          const metaEl = document.createElement('div');
+          metaEl.className = 'field-hint';
+          metaEl.textContent = `${t(`shop.${b.payment_type}`, b.payment_type)} · ${t(`shop.${b.status}`, b.status)}`;
+          left.append(numEl, metaEl);
+
+          const right = document.createElement('div');
+          right.className = 'actions-row';
+          right.style.marginTop = '0';
+          const amt = document.createElement('strong');
+          amt.textContent = `₹${Number(b.total_amount || 0).toFixed(2)}`;
+          const printLink = document.createElement('a');
+          printLink.href = `bill.html?id=${encodeURIComponent(b.id)}`;
+          printLink.className = 'btn btn-outline btn-sm';
+          printLink.textContent = t('dashboard.printBill');
+          right.append(amt, printLink);
+
+          row.append(left, right);
+          recentEl.appendChild(row);
+        }
+      }
+
+      const stockEl = document.getElementById('stock-alerts-list');
+      stockEl.textContent = '';
+      if (!outProducts.length) {
+        const ok = document.createElement('p');
+        ok.className = 'field-hint';
+        ok.textContent = t('dashboard.allStockHealthy');
+        stockEl.appendChild(ok);
+      } else {
+        for (const p of outProducts.slice(0, 5)) {
+          const row = document.createElement('div');
+          row.className = 'nl-mini-row';
+          const left = document.createElement('div');
+          const nameEl = document.createElement('strong');
+          nameEl.textContent = p.name;
+          const catEl = document.createElement('div');
+          catEl.className = 'field-hint';
+          catEl.textContent = `${p.category || '-'} · ₹${Number(p.price || 0).toFixed(2)}`;
+          left.append(nameEl, catEl);
+          const badge = document.createElement('span');
+          badge.className = 'badge badge-rejected';
+          badge.textContent = t(`shop.${p.availability}`, p.availability);
+          row.append(left, badge);
+          stockEl.appendChild(row);
+        }
+      }
       if (window.lucide) window.lucide.createIcons();
     }
   </script>

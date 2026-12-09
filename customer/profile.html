@@ -17,16 +17,24 @@
       <div id="dash-error" class="alert alert-error" role="status" aria-live="polite" hidden></div>
 
       <section id="dash-content" hidden>
-        <div class="section-header">
-          <div>
-            <h1 class="card-title" data-i18n="dashboard.customerTitle">Customer Dashboard</h1>
-            <p class="card-subtitle" style="margin-bottom: 0;" data-i18n="dashboard.customerSubtitle">Manage your profile, explore local shops, and track your reviews.</p>
-          </div>
-          <a href="../explore.html" class="btn btn-primary btn-sm">
-            <i data-lucide="compass" aria-hidden="true"></i>
-            <span data-i18n="home.exploreCta">Explore shops</span>
-          </a>
-        </div>
+        <!-- Personalized Discovery Hero -->
+        <section class="nl-board-hero" style="padding: var(--space-6); margin-bottom: var(--space-5);">
+          <span class="nl-hero-badge" data-i18n="roles.customer">Customer</span>
+          <h1 class="card-title" style="margin-bottom: var(--space-1);">
+            <span data-i18n="customer.heroGreeting">Welcome back,</span>
+            <span id="hero-user-name"></span>
+          </h1>
+          <p class="card-subtitle" style="margin-bottom: 0;" data-i18n="dashboard.customerSubtitle">Manage your profile, explore local shops, and track your reviews.</p>
+
+          <form id="cust-search-form" class="nl-search-bar" role="search">
+            <label for="cust-quick-search" class="visually-hidden" data-i18n="explore.search">Shop or product</label>
+            <input id="cust-quick-search" type="search" placeholder="Search shops or products...">
+            <button type="submit" class="btn btn-accent">
+              <i data-lucide="search" aria-hidden="true"></i>
+              <span data-i18n="customer.searchBtn">Search</span>
+            </button>
+          </form>
+        </section>
 
         <!-- 4 Signboard Stat Blocks -->
         <div class="stats-grid">
@@ -71,6 +79,30 @@
             </p>
           </article>
         </div>
+
+        <!-- Popular Categories -->
+        <section class="card" style="margin-bottom: var(--space-6);">
+          <div class="app-card-header">
+            <div>
+              <h2 class="card-title" data-i18n="customer.categoriesTitle">Browse by Category</h2>
+              <p class="card-subtitle" style="margin-bottom: 0;" data-i18n="customer.categoriesSubtitle">Jump directly to approved shops in your area.</p>
+            </div>
+            <a href="../explore.html" class="btn btn-outline btn-sm" data-i18n="home.exploreCta">Explore shops</a>
+          </div>
+          <div id="categories-grid" class="nl-category-grid"></div>
+        </section>
+
+        <!-- Recently Added / Featured Shops -->
+        <section class="card" style="margin-bottom: var(--space-6);">
+          <div class="app-card-header">
+            <div>
+              <h2 class="card-title" data-i18n="customer.featuredTitle">Recently Added Shops</h2>
+              <p class="card-subtitle" style="margin-bottom: 0;" data-i18n="customer.featuredSubtitle">Discover local businesses newly listed on NammaLocal.</p>
+            </div>
+            <a href="../explore.html" class="btn btn-outline btn-sm" data-i18n="home.exploreCta">Explore shops</a>
+          </div>
+          <div id="featured-shops" class="form-grid"></div>
+        </section>
 
         <!-- 2-Column Profile & Active Offers -->
         <div class="form-grid" style="align-items: start; margin-bottom: var(--space-6);">
@@ -145,7 +177,7 @@
     import { t, getLanguage } from '../js/utils/i18n.js';
     import { requireAuth, logoutUser } from '../js/auth/auth.js';
     import { supabase } from '../js/config/supabase.js';
-    import { getShops, el } from '../js/services/discoverService.js';
+    import { getShops, el, summary } from '../js/services/discoverService.js';
 
     await initNavbar('dashboard');
 
@@ -159,6 +191,9 @@
     const saveProfileBtn = document.getElementById('profile-save-btn');
     const offersListEl = document.getElementById('offers-list');
     const reviewsListEl = document.getElementById('reviews-list');
+    const categoriesGridEl = document.getElementById('categories-grid');
+    const featuredShopsEl = document.getElementById('featured-shops');
+    const quickSearchInput = document.getElementById('cust-quick-search');
 
     const auth = await requireAuth(['customer']);
     loadingEl.hidden = true;
@@ -166,6 +201,18 @@
     let cachedShops = [];
     let cachedReviews = [];
     let editingReviewId = null;
+
+    function categoryIcon(name = '') {
+      const s = name.toLowerCase();
+      if (s.includes('grocer') || s.includes('kirana')) return 'shopping-basket';
+      if (s.includes('restaur') || s.includes('cafe') || s.includes('bakery') || s.includes('sweet') || s.includes('tiffin')) return 'utensils';
+      if (s.includes('cloth') || s.includes('apparel') || s.includes('fashion')) return 'shirt';
+      if (s.includes('electr') || s.includes('mobile') || s.includes('repair')) return 'smartphone';
+      if (s.includes('book') || s.includes('station')) return 'book-open';
+      if (s.includes('med') || s.includes('pharm') || s.includes('clinic')) return 'heart-pulse';
+      if (s.includes('salon') || s.includes('beauty')) return 'scissors';
+      return 'store';
+    }
 
     function formatJoinedDate(iso) {
       if (!iso) return '-';
@@ -176,6 +223,75 @@
         month: 'short',
         year: 'numeric',
       });
+    }
+
+    function renderCategoriesAndFeatured() {
+      const counts = new Map();
+      for (const s of cachedShops) {
+        const cat = s.categories?.name;
+        if (cat) counts.set(cat, (counts.get(cat) || 0) + 1);
+      }
+
+      categoriesGridEl.replaceChildren();
+      const sortedCats = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+      if (!sortedCats.length) {
+        categoriesGridEl.append(el('p', t('explore.empty'), 'field-hint'));
+      } else {
+        for (const [cat, count] of sortedCats) {
+          const chip = el('a', null, 'nl-category-chip');
+          chip.href = `../explore.html?cat=${encodeURIComponent(cat)}`;
+          const left = el('div', null, 'nl-category-chip-left');
+          const ic = el('i');
+          ic.setAttribute('data-lucide', categoryIcon(cat));
+          ic.setAttribute('aria-hidden', 'true');
+          left.append(ic, el('span', cat));
+          const badge = el('span', String(count), 'badge');
+          chip.append(left, badge);
+          categoriesGridEl.append(chip);
+        }
+      }
+
+      featuredShopsEl.replaceChildren();
+      if (!cachedShops.length) {
+        featuredShopsEl.append(el('p', t('explore.empty'), 'field-hint'));
+      } else {
+        for (const s of cachedShops.slice(0, 3)) {
+          const card = el('article', null, 'card nl-shop-card');
+          const thumb = el('div', null, 'nl-shop-thumb');
+          if (s.image_url) {
+            const img = el('img');
+            img.src = s.image_url;
+            img.alt = s.name;
+            thumb.append(img);
+          } else {
+            const ic = el('i');
+            ic.setAttribute('data-lucide', 'store');
+            ic.setAttribute('aria-hidden', 'true');
+            thumb.append(ic);
+          }
+          const title = el('h3', s.name, 'card-title');
+          title.style.fontSize = 'var(--text-lg)';
+          title.style.marginBottom = '0';
+
+          const locRow = el('p', null, 'nl-shop-meta-row');
+          locRow.style.margin = '0';
+          const pin = el('i');
+          pin.setAttribute('data-lucide', 'map-pin');
+          pin.setAttribute('aria-hidden', 'true');
+          locRow.append(pin, el('span', [s.categories?.name, s.locality].filter(Boolean).join(' · ')));
+
+          const link = el('a', null, 'btn btn-primary btn-sm');
+          link.href = `../business.html?id=${encodeURIComponent(s.id)}`;
+          link.style.marginTop = 'auto';
+          const arrow = el('i');
+          arrow.setAttribute('data-lucide', 'arrow-right');
+          arrow.setAttribute('aria-hidden', 'true');
+          link.append(el('span', t('explore.view')), arrow);
+
+          card.append(thumb, title, summary(s), locRow, link);
+          featuredShopsEl.append(card);
+        }
+      }
     }
 
     function renderOffers() {
@@ -247,7 +363,17 @@
 
         const badges = el('div', null, 'actions-row');
         badges.style.marginTop = '0';
-        badges.append(el('span', `${rev.rating} ★`, 'badge badge-approved'));
+        const starsWrap = el('span', null, 'nl-stars-static');
+        starsWrap.setAttribute('aria-label', `${rev.rating} / 5`);
+        for (let i = 1; i <= 5; i += 1) {
+          const st = el('i');
+          st.setAttribute('data-lucide', 'star');
+          st.setAttribute('aria-hidden', 'true');
+          if (i <= rev.rating) st.style.fill = 'currentColor';
+          else st.style.color = 'var(--color-border-subtle)';
+          starsWrap.append(st);
+        }
+        badges.append(starsWrap);
         if (rev.is_hidden) {
           badges.append(el('span', t('customer.hiddenBadge'), 'badge badge-pending'));
         }
@@ -276,6 +402,7 @@
           cancelBtn.addEventListener('click', () => {
             editingReviewId = null;
             renderReviews();
+            window.lucide?.createIcons?.();
           });
 
           saveBtn.addEventListener('click', async () => {
@@ -300,6 +427,7 @@
             editingReviewId = null;
             setAlert(reviewsAlertEl, t('customer.reviewSaved'), 'success');
             renderReviews();
+            window.lucide?.createIcons?.();
           });
 
           actions.append(saveBtn, cancelBtn);
@@ -339,6 +467,7 @@
       ]);
 
       cachedShops = shopsRes.data || [];
+      renderCategoriesAndFeatured();
       renderOffers();
 
       if (reviewsRes.error) {
@@ -354,12 +483,21 @@
     if (auth && !auth.profile) {
       setAlert(errorEl, t('auth.errorProfileMissing'), 'error');
     } else if (auth?.profile) {
-      document.getElementById('user-name').textContent = auth.profile.full_name || auth.profile.email || '';
+      const displayName = auth.profile.full_name || auth.profile.email || '';
+      document.getElementById('hero-user-name').textContent = displayName;
+      document.getElementById('user-name').textContent = displayName;
       document.getElementById('user-email').textContent = auth.profile.email || auth.user?.email || '';
       document.getElementById('stat-joined').textContent = formatJoinedDate(auth.profile.created_at);
       fullNameInput.value = auth.profile.full_name || '';
       phoneInput.value = auth.profile.phone || '';
+      quickSearchInput.placeholder = t('customer.heroSearchPlaceholder');
       contentEl.hidden = false;
+
+      document.getElementById('cust-search-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const q = quickSearchInput.value.trim();
+        location.href = q ? `../explore.html?q=${encodeURIComponent(q)}` : '../explore.html';
+      });
 
       document.getElementById('dash-logout').addEventListener('click', () => {
         logoutUser();
@@ -390,14 +528,18 @@
 
         auth.profile.full_name = fullName;
         auth.profile.phone = phone || null;
+        document.getElementById('hero-user-name').textContent = fullName;
         document.getElementById('user-name').textContent = fullName;
         setAlert(profileAlertEl, t('customer.profileSaved'), 'success');
       });
 
       document.addEventListener('languagechange', () => {
+        quickSearchInput.placeholder = t('customer.heroSearchPlaceholder');
         document.getElementById('stat-joined').textContent = formatJoinedDate(auth.profile.created_at);
+        renderCategoriesAndFeatured();
         renderOffers();
         renderReviews();
+        window.lucide?.createIcons?.();
       });
 
       await loadDashboardData();

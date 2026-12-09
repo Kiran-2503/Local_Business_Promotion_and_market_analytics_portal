@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-i18n-title="analytics.title">Analytics | Local Business Portal</title>
+  <title data-i18n-title="analytics.title">Analytics | NammaLocal</title>
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/global.css">
   <link rel="stylesheet" href="../css/owner.css">
@@ -60,19 +60,19 @@
         <div class="stats-grid">
           <div class="stat-card nl-tile-primary">
             <div class="stat-label" data-i18n="shop.totalSales">Total sales</div>
-            <div id="kpi-sales" class="stat-value">₹0.00</div>
+            <div id="kpi-sales" class="stat-value">â‚¹0.00</div>
           </div>
           <div class="stat-card nl-tile-secondary">
             <div class="stat-label" data-i18n="shop.received">Money received</div>
-            <div id="kpi-received" class="stat-value">₹0.00</div>
+            <div id="kpi-received" class="stat-value">â‚¹0.00</div>
           </div>
           <div class="stat-card nl-tile-accent">
             <div class="stat-label" data-i18n="shop.expenses">Expenses</div>
-            <div id="kpi-expenses" class="stat-value">₹0.00</div>
+            <div id="kpi-expenses" class="stat-value">â‚¹0.00</div>
           </div>
           <div class="stat-card">
             <div class="stat-label" data-i18n="shop.profit">Estimated profit</div>
-            <div id="kpi-profit" class="stat-value">₹0.00</div>
+            <div id="kpi-profit" class="stat-value">â‚¹0.00</div>
           </div>
           <div class="stat-card">
             <div class="stat-label" data-i18n="shop.count">Bills</div>
@@ -80,7 +80,7 @@
           </div>
           <div class="stat-card">
             <div class="stat-label" data-i18n="shop.average">Average bill</div>
-            <div id="kpi-average" class="stat-value">₹0.00</div>
+            <div id="kpi-average" class="stat-value">â‚¹0.00</div>
           </div>
         </div>
 
@@ -124,7 +124,7 @@
     import { getOwnerBusiness } from '../js/services/businessService.js';
 
     const PAGES = ['products', 'billing', 'sales', 'udhaar', 'expenses', 'day-summary', 'analytics', 'offers', 'qr'];
-    const money = (n) => `₹${Number(n || 0).toFixed(2)}`;
+    const money = (n) => `â‚¹${Number(n || 0).toFixed(2)}`;
     const istDate = (d = new Date()) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
     await initNavbar('dashboard');
@@ -146,8 +146,8 @@
 
     document.getElementById('download-report-btn').addEventListener('click', () => {
       if (shop) {
-        document.getElementById('report-shop-name').textContent = `${shop.name} — ${t('analytics.title')}`;
-        document.getElementById('report-date-range').textContent = `${t('shop.period')}: ${fromInput.value} – ${toInput.value}`;
+        document.getElementById('report-shop-name').textContent = `${shop.name} â€” ${t('analytics.title')}`;
+        document.getElementById('report-date-range').textContent = `${t('shop.period')}: ${fromInput.value} â€“ ${toInput.value}`;
       }
       window.print();
     });
@@ -471,7 +471,7 @@
         name.textContent = p.name;
         const val = document.createElement('span');
         val.className = 'detail-value';
-        val.textContent = `${p.qty} ${t('analytics.unitsSold')} • ${money(p.revenue)}`;
+        val.textContent = `${p.qty} ${t('analytics.unitsSold')} â€¢ ${money(p.revenue)}`;
         item.append(name, val);
         listEl.appendChild(item);
       }
@@ -494,7 +494,7 @@
         item.className = 'detail-item';
         const left = document.createElement('span');
         left.className = 'detail-label';
-        left.textContent = `${b.bill_number} • ${istDate(b.created_at)} • ${t(`shop.${b.payment_type}`, b.payment_type)}`;
+        left.textContent = `${b.bill_number} â€¢ ${istDate(b.created_at)} â€¢ ${t(`shop.${b.payment_type}`, b.payment_type)}`;
         const right = document.createElement('span');
         right.className = 'detail-value';
         right.textContent = money(b.total_amount);

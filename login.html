@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-i18n-title="auth.loginTitle">Login | Local Business Portal</title>
+  <title data-i18n-title="auth.loginTitle">Login | NammaLocal</title>
   <link rel="stylesheet" href="css/variables.css">
   <link rel="stylesheet" href="css/global.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
   <div id="navbar-root"></div>
@@ -18,7 +19,10 @@
           <h2 class="card-title" style="font-size: var(--text-3xl);" data-i18n="home.title">NammaLocal</h2>
           <p class="card-subtitle" data-i18n="home.subtitle">Connecting local businesses and customers in your neighbourhood.</p>
           <div class="actions-row">
-            <a class="btn btn-accent btn-sm" href="explore.html" data-i18n="home.exploreCta">Explore shops</a>
+            <a class="btn btn-accent btn-sm" href="explore.html">
+              <i data-lucide="compass" aria-hidden="true"></i>
+              <span data-i18n="home.exploreCta">Explore shops</span>
+            </a>
           </div>
         </aside>
 

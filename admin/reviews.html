@@ -1,11 +1,12 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-i18n-title="admin.reviewsTitle">Manage Reviews | Local Business Portal</title>
+  <title data-i18n-title="admin.reviewsTitle">Manage Reviews | NammaLocal</title>
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/global.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
   <div id="navbar-root"></div>
@@ -112,12 +113,12 @@
       const titleWrap = document.createElement('div');
       const title = document.createElement('h2');
       title.className = 'card-title';
-      title.textContent = `${rev.businesses?.name || '-'} — ${'★'.repeat(rev.rating)}${'☆'.repeat(5 - rev.rating)}`;
+      title.textContent = `${rev.businesses?.name || '-'} â€” ${'â˜…'.repeat(rev.rating)}${'â˜†'.repeat(5 - rev.rating)}`;
 
       const meta = document.createElement('p');
       meta.className = 'card-subtitle';
       const dateStr = rev.created_at ? new Date(rev.created_at).toLocaleDateString('en-IN') : '-';
-      meta.textContent = `${rev.reviewer_name} • ${rev.businesses?.locality || ''} • ${dateStr}`;
+      meta.textContent = `${rev.reviewer_name} â€¢ ${rev.businesses?.locality || ''} â€¢ ${dateStr}`;
       titleWrap.append(title, meta);
 
       const badge = document.createElement('span');

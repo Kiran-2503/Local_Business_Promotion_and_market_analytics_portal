@@ -41,6 +41,12 @@
       select.value = keep;
     };
 
+    const params = new URLSearchParams(location.search);
+    if (params.get('q')) $('q').value = params.get('q');
+    fill($('cat'), shops.map((s) => s.categories?.name));
+    fill($('loc'), shops.map((s) => s.locality));
+    if (params.get('cat')) $('cat').value = params.get('cat');
+
     function metaRow(iconName, text) {
       const row = el('p', null, 'nl-shop-meta-row');
       row.style.margin = '0';

@@ -1,11 +1,12 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-i18n-title="admin.usersTitle">Manage Users | Local Business Portal</title>
+  <title data-i18n-title="admin.usersTitle">Manage Users | NammaLocal</title>
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/global.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
   <div id="navbar-root"></div>
@@ -191,7 +192,7 @@
       const meta = document.createElement('p');
       meta.className = 'card-subtitle';
       const joined = user.created_at ? new Date(user.created_at).toLocaleDateString('en-IN') : '-';
-      meta.textContent = `${user.email || '-'} • ${user.phone || '-'} • ${t('admin.joinedOn')}: ${joined}`;
+      meta.textContent = `${user.email || '-'} â€¢ ${user.phone || '-'} â€¢ ${t('admin.joinedOn')}: ${joined}`;
       titleWrap.append(title, meta);
 
       const badge = document.createElement('span');

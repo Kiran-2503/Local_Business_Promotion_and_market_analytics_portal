@@ -1,11 +1,12 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-i18n-title="admin.applicationsTitle">Business Applications | Local Business Portal</title>
+  <title data-i18n-title="admin.applicationsTitle">Business Applications | NammaLocal</title>
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/global.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
   <div id="navbar-root"></div>
@@ -213,7 +214,7 @@
 
       const meta = document.createElement('p');
       meta.className = 'card-subtitle';
-      meta.textContent = `${biz.categories?.name || ''} • ${biz.locality} • ${biz.owner_name} (${biz.phone})`;
+      meta.textContent = `${biz.categories?.name || ''} â€¢ ${biz.locality} â€¢ ${biz.owner_name} (${biz.phone})`;
       titleWrap.append(title, meta);
 
       const badge = document.createElement('span');
@@ -332,7 +333,7 @@
         val.className = 'detail-value';
         val.textContent = (!h || h.is_closed)
           ? t('business.closedLabel')
-          : `${h.opens_at?.slice(0, 5) || ''} – ${h.closes_at?.slice(0, 5) || ''}`;
+          : `${h.opens_at?.slice(0, 5) || ''} â€“ ${h.closes_at?.slice(0, 5) || ''}`;
         item.append(label, val);
         hoursEl.appendChild(item);
       }
