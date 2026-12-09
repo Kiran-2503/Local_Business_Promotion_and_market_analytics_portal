@@ -1,5 +1,6 @@
 import { t, initI18n, toggleLanguage } from './i18n.js';
 import { getCurrentAuth, logoutUser, getDashboardPath, resolvePage } from '../auth/auth.js';
+import { initAiWidget } from './aiWidget.js';
 
 if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
   import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js').catch(() => {});
@@ -398,5 +399,6 @@ export async function initNavbar(activeKey = '') {
   };
 
   render();
+  initAiWidget(auth);
   return auth;
 }

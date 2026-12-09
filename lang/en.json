@@ -506,5 +506,31 @@
     "featuredTitle": "Recently Added Shops",
     "featuredSubtitle": "Discover local businesses newly listed on NammaLocal.",
     "shopsCount": "shops"
+  },
+  "ai": {
+    "title": "Namma AI",
+    "placeholder": "Ask Namma AI...",
+    "clear": "Clear",
+    "close": "Close",
+    "thinking": "Thinking...",
+    "usedTools": "Checked",
+    "confirmTitle": "Confirm Action",
+    "confirmBtn": "Confirm",
+    "cancelBtn": "Cancel",
+    "cancelled": "Action cancelled.",
+    "errorGeneric": "Could not reach Namma AI. Please try again.",
+    "greeting": "Hello! How can I help you today?",
+    "greeting_customer": "Hi! Ask me to find local shops, products, or today's offers.",
+    "greeting_owner": "Hi! Ask me about today's sales, expenses, Udhaar, stock, or to add products.",
+    "greeting_admin": "Hi! Ask me for platform stats, pending applications, or recent reviews.",
+    "promptCustShops": "Find grocery shops nearby",
+    "promptCustOffers": "Show active offers today",
+    "promptCustSearch": "Search for rice or milk",
+    "promptOwnerSales": "Summarize today's sales",
+    "promptOwnerStock": "Which products are out of stock?",
+    "promptOwnerUdhaar": "Show Udhaar summary",
+    "promptAdminSummary": "Show platform summary",
+    "promptAdminPending": "List pending applications",
+    "promptAdminReviews": "Show recent reviews"
   }
 }
