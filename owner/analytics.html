@@ -190,9 +190,6 @@
           renderOwnerNav();
           if (lastData) renderAnalytics(lastData);
         });
-        document.addEventListener('themechange', () => {
-          if (lastData) renderAnalytics(lastData);
-        });
 
         await loadAnalytics();
       }
@@ -323,9 +320,8 @@
 
       if (typeof Chart === 'undefined') return;
 
-      const isDark = document.documentElement.dataset.theme === 'dark';
-      const tickColor = isDark ? '#c4b8a8' : '#524b43';
-      const gridColor = isDark ? 'rgba(250,244,232,0.12)' : 'rgba(27,25,23,0.12)';
+      const tickColor = '#524b43';
+      const gridColor = 'rgba(27,25,23,0.12)';
 
       salesChart = new Chart(canvas, {
         type: 'bar',
@@ -335,13 +331,13 @@
             {
               label: t('analytics.salesLabel'),
               data: dates.map((d) => byDate.get(d).sales),
-              backgroundColor: isDark ? '#2ba896' : '#0f6b5e',
+              backgroundColor: '#0f6b5e',
               borderRadius: 4,
             },
             {
               label: t('analytics.expensesLabel'),
               data: dates.map((d) => byDate.get(d).expenses),
-              backgroundColor: isDark ? '#e85d35' : '#c83e1b',
+              backgroundColor: '#c83e1b',
               borderRadius: 4,
             },
           ],
@@ -383,8 +379,7 @@
       const categories = Array.from(byCat.keys());
       if (typeof Chart === 'undefined') return;
 
-      const isDark = document.documentElement.dataset.theme === 'dark';
-      const legendColor = isDark ? '#c4b8a8' : '#524b43';
+      const legendColor = '#524b43';
 
       expenseChart = new Chart(canvas, {
         type: 'doughnut',
@@ -395,7 +390,7 @@
               data: categories.map((c) => byCat.get(c)),
               backgroundColor: ['#c83e1b', '#0f6b5e', '#e69f00', '#8f5600', '#524b43', '#1b1917'],
               borderWidth: 2,
-              borderColor: isDark ? '#1e1b18' : '#fffdf8',
+              borderColor: '#fffdf8',
             },
           ],
         },
@@ -442,9 +437,8 @@
       canvas.hidden = false;
 
       if (typeof Chart !== 'undefined') {
-        const isDark = document.documentElement.dataset.theme === 'dark';
-        const tickColor = isDark ? '#c4b8a8' : '#524b43';
-        const gridColor = isDark ? 'rgba(250,244,232,0.12)' : 'rgba(27,25,23,0.12)';
+        const tickColor = '#524b43';
+        const gridColor = 'rgba(27,25,23,0.12)';
         const top5 = top.slice(0, 5);
         topProductsChart = new Chart(canvas, {
           type: 'bar',
@@ -453,7 +447,7 @@
             datasets: [{
               label: t('analytics.revenue'),
               data: top5.map((p) => p.revenue),
-              backgroundColor: isDark ? '#f2b429' : '#e69f00',
+              backgroundColor: '#e69f00',
               borderRadius: 4,
             }],
           },

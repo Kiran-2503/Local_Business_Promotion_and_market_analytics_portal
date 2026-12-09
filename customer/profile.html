@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-i18n-title="dashboard.customerTitle">Customer Dashboard | Local Business Portal</title>
+  <title data-i18n-title="dashboard.customerTitle">Customer Dashboard | NammaLocal</title>
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/global.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
   <div id="navbar-root"></div>
@@ -15,62 +16,391 @@
       <div id="dash-loading" class="card loading-state" data-i18n="dashboard.loading">Checking your session...</div>
       <div id="dash-error" class="alert alert-error" role="status" aria-live="polite" hidden></div>
 
-      <section id="dash-content" class="form-grid" hidden>
-        <div class="card">
-          <span class="badge" data-i18n="roles.customer">Customer</span>
-          <h1 class="card-title" style="margin-top: var(--space-3);" data-i18n="dashboard.customerTitle">Customer Dashboard</h1>
-          <p class="card-subtitle" data-i18n="dashboard.customerSubtitle">Your customer account is ready. Discovery and profile features will appear here in upcoming phases.</p>
-
-          <div class="detail-grid">
-            <div class="detail-item">
-              <span class="detail-label" data-i18n="dashboard.welcome">Welcome</span>
-              <span id="user-name" class="detail-value"></span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label" data-i18n="dashboard.emailLabel">Email</span>
-              <span id="user-email" class="detail-value"></span>
-            </div>
+      <section id="dash-content" hidden>
+        <div class="section-header">
+          <div>
+            <h1 class="card-title" data-i18n="dashboard.customerTitle">Customer Dashboard</h1>
+            <p class="card-subtitle" style="margin-bottom: 0;" data-i18n="dashboard.customerSubtitle">Manage your profile, explore local shops, and track your reviews.</p>
           </div>
-
-          <div class="actions-row">
-            <button id="dash-logout" type="button" class="btn btn-outline btn-sm" data-i18n="dashboard.logoutBtn">Logout</button>
-          </div>
+          <a href="../explore.html" class="btn btn-primary btn-sm">
+            <i data-lucide="compass" aria-hidden="true"></i>
+            <span data-i18n="home.exploreCta">Explore shops</span>
+          </a>
         </div>
 
-        <div class="card nl-tile-secondary">
-          <span class="badge" data-i18n="explore.title">Explore shops</span>
-          <h2 class="card-title" style="margin-top: var(--space-3);" data-i18n="home.exploreCta">Explore shops</h2>
-          <p class="card-subtitle" data-i18n="home.subtitle">Connecting local businesses and customers in your neighbourhood.</p>
-          <a href="../explore.html" class="btn btn-primary" data-i18n="home.exploreCta">Explore shops</a>
+        <!-- 4 Signboard Stat Blocks -->
+        <div class="stats-grid">
+          <article class="stat-card nl-tile-accent">
+            <div class="app-card-header" style="margin-bottom: var(--space-2);">
+              <span class="stat-label" data-i18n="customer.localShops">Local Shops</span>
+              <i data-lucide="store" aria-hidden="true"></i>
+            </div>
+            <div id="stat-shops" class="stat-value">0</div>
+            <p class="field-hint" style="margin: var(--space-2) 0 var(--space-3);" data-i18n="customer.browseShops">Browse approved shops</p>
+            <a href="../explore.html" data-i18n="home.exploreCta">Explore shops</a>
+          </article>
+
+          <article class="stat-card nl-tile-secondary">
+            <div class="app-card-header" style="margin-bottom: var(--space-2);">
+              <span class="stat-label" data-i18n="customer.activeOffers">Active Offers</span>
+              <i data-lucide="tag" aria-hidden="true"></i>
+            </div>
+            <div id="stat-offers" class="stat-value">0</div>
+            <p class="field-hint" style="margin: var(--space-2) 0 var(--space-3);" data-i18n="customer.seeOffers">Live deals today</p>
+            <a href="#offers-section" data-i18n="customer.offersTitle">Active Local Offers</a>
+          </article>
+
+          <article class="stat-card nl-tile-primary">
+            <div class="app-card-header" style="margin-bottom: var(--space-2);">
+              <span class="stat-label" data-i18n="customer.myReviews">My Reviews</span>
+              <i data-lucide="star" aria-hidden="true"></i>
+            </div>
+            <div id="stat-reviews" class="stat-value">0</div>
+            <p class="field-hint" style="margin: var(--space-2) 0 var(--space-3);" data-i18n="customer.viewReviews">Reviews you shared</p>
+            <a href="#reviews-section" data-i18n="customer.myReviews">My Reviews</a>
+          </article>
+
+          <article class="stat-card">
+            <div class="app-card-header" style="margin-bottom: var(--space-2);">
+              <span class="stat-label" data-i18n="customer.memberSince">Member Since</span>
+              <i data-lucide="user-check" aria-hidden="true"></i>
+            </div>
+            <div id="stat-joined" class="stat-value" style="font-size: var(--text-xl);">-</div>
+            <p class="field-hint" style="margin: var(--space-2) 0 0;">
+              <span class="badge" data-i18n="roles.customer">Customer</span>
+            </p>
+          </article>
         </div>
+
+        <!-- 2-Column Profile & Active Offers -->
+        <div class="form-grid" style="align-items: start; margin-bottom: var(--space-6);">
+          <section class="card">
+            <div class="app-card-header">
+              <div>
+                <h2 class="card-title" data-i18n="customer.profileTitle">My Profile</h2>
+                <p class="card-subtitle" style="margin-bottom: 0;" data-i18n="customer.profileSubtitle">Keep your contact details up to date.</p>
+              </div>
+              <span class="badge" data-i18n="roles.customer">Customer</span>
+            </div>
+
+            <div id="profile-alert" class="alert" role="status" aria-live="polite" hidden></div>
+
+            <div class="detail-grid" style="margin-bottom: var(--space-4);">
+              <div class="detail-item">
+                <span class="detail-label" data-i18n="dashboard.welcome">Welcome</span>
+                <span id="user-name" class="detail-value"></span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label" data-i18n="dashboard.emailLabel">Email</span>
+                <span id="user-email" class="detail-value"></span>
+              </div>
+            </div>
+
+            <form id="profile-form" novalidate>
+              <div class="field">
+                <label for="profile-full-name" data-i18n="customer.fullNameLabel">Full Name</label>
+                <input id="profile-full-name" type="text" required autocomplete="name">
+              </div>
+              <div class="field">
+                <label for="profile-phone" data-i18n="customer.phoneLabel">Phone Number</label>
+                <input id="profile-phone" type="tel" autocomplete="tel">
+              </div>
+              <div class="actions-row">
+                <button id="profile-save-btn" type="submit" class="btn btn-primary btn-sm" data-i18n="customer.saveProfile">Save Changes</button>
+                <button id="dash-logout" type="button" class="btn btn-outline btn-sm" data-i18n="dashboard.logoutBtn">Logout</button>
+              </div>
+            </form>
+          </section>
+
+          <section id="offers-section" class="card">
+            <div class="app-card-header">
+              <div>
+                <h2 class="card-title" data-i18n="customer.offersTitle">Active Local Offers</h2>
+                <p class="card-subtitle" style="margin-bottom: 0;" data-i18n="customer.offersSubtitle">Current deals from approved neighbourhood shops.</p>
+              </div>
+              <a href="../explore.html" class="btn btn-outline btn-sm" data-i18n="home.exploreCta">Explore shops</a>
+            </div>
+            <div id="offers-list"></div>
+          </section>
+        </div>
+
+        <!-- My Reviews Section -->
+        <section id="reviews-section" class="card">
+          <div class="app-card-header">
+            <div>
+              <h2 class="card-title" data-i18n="customer.reviewsTitle">My Reviews</h2>
+              <p class="card-subtitle" style="margin-bottom: 0;" data-i18n="customer.reviewsSubtitle">Reviews you have posted for local businesses.</p>
+            </div>
+            <a href="../explore.html" class="btn btn-outline btn-sm" data-i18n="home.exploreCta">Explore shops</a>
+          </div>
+          <div id="reviews-alert" class="alert" role="status" aria-live="polite" hidden></div>
+          <div id="reviews-list"></div>
+        </section>
       </section>
     </div>
   </main>
 
   <script type="module">
-    import { initNavbar, setAlert } from '../js/utils/ui.js';
-    import { t } from '../js/utils/i18n.js';
+    import { initNavbar, setAlert, setButtonLoading } from '../js/utils/ui.js';
+    import { t, getLanguage } from '../js/utils/i18n.js';
     import { requireAuth, logoutUser } from '../js/auth/auth.js';
+    import { supabase } from '../js/config/supabase.js';
+    import { getShops, el } from '../js/services/discoverService.js';
 
     await initNavbar('dashboard');
 
     const loadingEl = document.getElementById('dash-loading');
     const errorEl = document.getElementById('dash-error');
     const contentEl = document.getElementById('dash-content');
+    const profileAlertEl = document.getElementById('profile-alert');
+    const reviewsAlertEl = document.getElementById('reviews-alert');
+    const fullNameInput = document.getElementById('profile-full-name');
+    const phoneInput = document.getElementById('profile-phone');
+    const saveProfileBtn = document.getElementById('profile-save-btn');
+    const offersListEl = document.getElementById('offers-list');
+    const reviewsListEl = document.getElementById('reviews-list');
 
     const auth = await requireAuth(['customer']);
     loadingEl.hidden = true;
+
+    let cachedShops = [];
+    let cachedReviews = [];
+    let editingReviewId = null;
+
+    function formatJoinedDate(iso) {
+      if (!iso) return '-';
+      const locale = getLanguage() === 'kn' ? 'kn-IN' : 'en-IN';
+      return new Date(iso).toLocaleDateString(locale, {
+        timeZone: 'Asia/Kolkata',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+    }
+
+    function renderOffers() {
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      const activeOffers = [];
+      for (const shop of cachedShops) {
+        for (const offer of shop.offers || []) {
+          if (offer.starts_on <= today && offer.ends_on >= today) {
+            activeOffers.push({ offer, shop });
+          }
+        }
+      }
+
+      document.getElementById('stat-shops').textContent = String(cachedShops.length);
+      document.getElementById('stat-offers').textContent = String(activeOffers.length);
+
+      offersListEl.replaceChildren();
+      if (!activeOffers.length) {
+        const empty = el('p', t('customer.noOffers'), 'empty-state');
+        offersListEl.append(empty);
+        return;
+      }
+
+      const list = el('div', null, 'detail-grid');
+      for (const { offer, shop } of activeOffers.slice(0, 6)) {
+        const item = el('article', null, 'detail-item');
+        const top = el('div', null, 'app-card-header');
+        top.style.marginBottom = 'var(--space-1)';
+        top.append(
+          el('strong', offer.title),
+          el('span', `${t('customer.validUntil')} ${offer.ends_on}`, 'badge badge-approved')
+        );
+        const shopMeta = el('p', [shop.name, shop.locality].filter(Boolean).join(' · '), 'field-hint');
+        shopMeta.style.margin = '0 0 var(--space-1)';
+        item.append(top, shopMeta);
+        if (offer.description) {
+          const desc = el('p', offer.description);
+          desc.style.margin = '0 0 var(--space-2)';
+          item.append(desc);
+        }
+        const visitLink = el('a', t('customer.visitShop'), 'btn btn-outline btn-sm');
+        visitLink.href = `../business.html?id=${encodeURIComponent(shop.id)}`;
+        item.append(visitLink);
+        list.append(item);
+      }
+      offersListEl.append(list);
+    }
+
+    function renderReviews() {
+      document.getElementById('stat-reviews').textContent = String(cachedReviews.length);
+      reviewsListEl.replaceChildren();
+
+      if (!cachedReviews.length) {
+        const empty = el('p', t('customer.noReviews'), 'empty-state');
+        reviewsListEl.append(empty);
+        return;
+      }
+
+      const list = el('div', null, 'detail-grid');
+      for (const rev of cachedReviews) {
+        const card = el('article', null, 'detail-item');
+        const head = el('div', null, 'app-card-header');
+        head.style.marginBottom = 'var(--space-2)';
+
+        const shopName = rev.businesses?.name || t('explore.shop');
+        const shopLocality = rev.businesses?.locality ? ` (${rev.businesses.locality})` : '';
+        const shopLink = el('a', `${shopName}${shopLocality}`);
+        shopLink.href = `../business.html?id=${encodeURIComponent(rev.business_id)}`;
+
+        const badges = el('div', null, 'actions-row');
+        badges.style.marginTop = '0';
+        badges.append(el('span', `${rev.rating} ★`, 'badge badge-approved'));
+        if (rev.is_hidden) {
+          badges.append(el('span', t('customer.hiddenBadge'), 'badge badge-pending'));
+        }
+        head.append(shopLink, badges);
+        card.append(head);
+
+        if (editingReviewId === rev.id) {
+          const stars = el('select');
+          stars.append(...[5, 4, 3, 2, 1].map((n) => new Option(`${n} ★`, n)));
+          stars.value = String(rev.rating);
+          const comment = el('textarea');
+          comment.rows = 3;
+          comment.value = rev.comment || '';
+
+          const starWrap = el('div', null, 'field');
+          starWrap.append(stars);
+          const commentWrap = el('div', null, 'field');
+          commentWrap.append(comment);
+
+          const actions = el('div', null, 'actions-row');
+          const saveBtn = el('button', t('customer.saveReview'), 'btn btn-primary btn-sm');
+          saveBtn.type = 'button';
+          const cancelBtn = el('button', t('customer.cancelEdit'), 'btn btn-outline btn-sm');
+          cancelBtn.type = 'button';
+
+          cancelBtn.addEventListener('click', () => {
+            editingReviewId = null;
+            renderReviews();
+          });
+
+          saveBtn.addEventListener('click', async () => {
+            setAlert(reviewsAlertEl, '');
+            setButtonLoading(saveBtn, true, t('customer.savingReview'), t('customer.saveReview'));
+            const nextRating = Number(stars.value);
+            const nextComment = comment.value.trim() || null;
+            const { error } = await supabase
+              .from('reviews')
+              .update({ rating: nextRating, comment: nextComment })
+              .eq('id', rev.id)
+              .eq('customer_id', auth.user.id);
+
+            if (error) {
+              setAlert(reviewsAlertEl, t('customer.reviewError'), 'error');
+              setButtonLoading(saveBtn, false, t('customer.savingReview'), t('customer.saveReview'));
+              return;
+            }
+
+            rev.rating = nextRating;
+            rev.comment = nextComment;
+            editingReviewId = null;
+            setAlert(reviewsAlertEl, t('customer.reviewSaved'), 'success');
+            renderReviews();
+          });
+
+          actions.append(saveBtn, cancelBtn);
+          card.append(starWrap, commentWrap, actions);
+        } else {
+          if (rev.comment) {
+            const p = el('p', rev.comment);
+            p.style.margin = '0 0 var(--space-2)';
+            card.append(p);
+          }
+          const foot = el('div', null, 'app-card-header');
+          foot.style.marginBottom = '0';
+          foot.append(el('span', formatJoinedDate(rev.created_at), 'field-hint'));
+          const editBtn = el('button', t('customer.editReview'), 'btn btn-outline btn-sm');
+          editBtn.type = 'button';
+          editBtn.addEventListener('click', () => {
+            editingReviewId = rev.id;
+            renderReviews();
+          });
+          foot.append(editBtn);
+          card.append(foot);
+        }
+
+        list.append(card);
+      }
+      reviewsListEl.append(list);
+    }
+
+    async function loadDashboardData() {
+      const [shopsRes, reviewsRes] = await Promise.all([
+        getShops(),
+        supabase
+          .from('reviews')
+          .select('id, business_id, rating, comment, is_hidden, created_at, businesses(id, name, locality)')
+          .eq('customer_id', auth.user.id)
+          .order('created_at', { ascending: false }),
+      ]);
+
+      cachedShops = shopsRes.data || [];
+      renderOffers();
+
+      if (reviewsRes.error) {
+        setAlert(reviewsAlertEl, t('customer.reviewsError'), 'error');
+        cachedReviews = [];
+      } else {
+        cachedReviews = reviewsRes.data || [];
+      }
+      renderReviews();
+      window.lucide?.createIcons?.();
+    }
 
     if (auth && !auth.profile) {
       setAlert(errorEl, t('auth.errorProfileMissing'), 'error');
     } else if (auth?.profile) {
       document.getElementById('user-name').textContent = auth.profile.full_name || auth.profile.email || '';
       document.getElementById('user-email').textContent = auth.profile.email || auth.user?.email || '';
+      document.getElementById('stat-joined').textContent = formatJoinedDate(auth.profile.created_at);
+      fullNameInput.value = auth.profile.full_name || '';
+      phoneInput.value = auth.profile.phone || '';
       contentEl.hidden = false;
 
       document.getElementById('dash-logout').addEventListener('click', () => {
         logoutUser();
       });
+
+      document.getElementById('profile-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        setAlert(profileAlertEl, '');
+        const fullName = fullNameInput.value.trim();
+        const phone = phoneInput.value.trim();
+        if (!fullName) {
+          setAlert(profileAlertEl, t('customer.nameRequired'), 'error');
+          fullNameInput.focus();
+          return;
+        }
+
+        setButtonLoading(saveProfileBtn, true, t('customer.savingProfile'), t('customer.saveProfile'));
+        const { error } = await supabase
+          .from('profiles')
+          .update({ full_name: fullName, phone: phone || null })
+          .eq('id', auth.user.id);
+        setButtonLoading(saveProfileBtn, false, t('customer.savingProfile'), t('customer.saveProfile'));
+
+        if (error) {
+          setAlert(profileAlertEl, t('customer.profileError'), 'error');
+          return;
+        }
+
+        auth.profile.full_name = fullName;
+        auth.profile.phone = phone || null;
+        document.getElementById('user-name').textContent = fullName;
+        setAlert(profileAlertEl, t('customer.profileSaved'), 'success');
+      });
+
+      document.addEventListener('languagechange', () => {
+        document.getElementById('stat-joined').textContent = formatJoinedDate(auth.profile.created_at);
+        renderOffers();
+        renderReviews();
+      });
+
+      await loadDashboardData();
     }
   </script>
 </body>

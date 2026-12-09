@@ -99,33 +99,6 @@ function setupResponsiveNav(header, inner, menu) {
   measure();
 }
 
-const THEME_STORAGE_KEY = 'lbp_theme';
-
-export function getTheme() {
-  try {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === 'dark' || saved === 'light') return saved;
-  } catch {
-    // Ignore storage access errors
-  }
-  return 'light';
-}
-
-export function applyTheme(theme) {
-  const next = theme === 'dark' ? 'dark' : 'light';
-  document.documentElement.dataset.theme = next;
-  if (document.body) {
-    document.body.dataset.theme = next;
-  }
-  try {
-    localStorage.setItem(THEME_STORAGE_KEY, next);
-  } catch {
-    // Ignore storage access errors
-  }
-  document.dispatchEvent(new CustomEvent('themechange', { detail: { theme: next } }));
-  return next;
-}
-
 export function initScrollReveal(root = document) {
   if (typeof IntersectionObserver === 'undefined') return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -235,24 +208,21 @@ function renderSidebar(auth) {
   const brand = document.createElement('a');
   brand.className = 'nl-sidebar-brand';
   brand.href = resolvePage('index.html');
-  const mark = document.createElement('span');
-  mark.className = 'site-logo-mark';
-  mark.setAttribute('aria-hidden', 'true');
-  mark.setAttribute('data-i18n', 'app.shortName');
-  mark.textContent = t('app.shortName', 'NL');
-  const nameWrap = document.createElement('div');
-  const titleEl = document.createElement('strong');
-  titleEl.setAttribute('data-i18n', 'app.name');
-  titleEl.textContent = t('app.name', 'NammaLocal');
-  nameWrap.appendChild(titleEl);
+  const logoWrap = document.createElement('span');
+  logoWrap.className = 'nl-brand-logo-wrap';
+  const logoImg = document.createElement('img');
+  logoImg.className = 'nl-brand-logo';
+  logoImg.src = resolvePage('assets/nammalocal-logo.png');
+  logoImg.alt = t('app.name', 'NammaLocal');
+  logoWrap.appendChild(logoImg);
+  brand.appendChild(logoWrap);
   if (auth?.profile?.role) {
     const roleHint = document.createElement('div');
     roleHint.className = 'field-hint';
     roleHint.setAttribute('data-i18n', `roles.${auth.profile.role}`);
     roleHint.textContent = t(`roles.${auth.profile.role}`, auth.profile.role);
-    nameWrap.appendChild(roleHint);
+    brand.appendChild(roleHint);
   }
-  brand.append(mark, nameWrap);
 
   const nav = document.createElement('nav');
   nav.className = 'nl-sidebar-nav';
@@ -291,24 +261,7 @@ function renderSidebar(auth) {
   sideLang.textContent = t('nav.langSwitchLabel', 'ಕನ್ನಡ');
   sideLang.addEventListener('click', () => toggleLanguage());
 
-  const sideTheme = document.createElement('button');
-  sideTheme.type = 'button';
-  sideTheme.className = 'lang-toggle';
-  const syncSideTheme = () => {
-    const dark = getTheme() === 'dark';
-    const key = dark ? 'nav.themeLight' : 'nav.themeDark';
-    sideTheme.setAttribute('aria-pressed', String(dark));
-    sideTheme.setAttribute('data-i18n', key);
-    sideTheme.textContent = t(key, dark ? 'Light' : 'Dark');
-  };
-  syncSideTheme();
-  sideTheme.addEventListener('click', () => {
-    applyTheme(getTheme() === 'dark' ? 'light' : 'dark');
-    syncSideTheme();
-  });
-  document.addEventListener('themechange', syncSideTheme);
-
-  controls.append(sideLang, sideTheme);
+  controls.append(sideLang);
   foot.appendChild(controls);
 
   if (auth?.session && auth?.profile) {
@@ -334,7 +287,6 @@ function renderSidebar(auth) {
 
 export async function initNavbar(activeKey = '') {
   await initI18n();
-  applyTheme(getTheme());
   initScrollReveal();
 
   const root = document.getElementById('navbar-root');
@@ -363,38 +315,18 @@ export async function initNavbar(activeKey = '') {
     logo.className = 'site-logo';
     logo.href = resolvePage('index.html');
 
-    const logoMark = document.createElement('span');
-    logoMark.className = 'site-logo-mark';
-    logoMark.setAttribute('aria-hidden', 'true');
-    logoMark.textContent = t('app.shortName', 'LBP');
+    const logoWrap = document.createElement('span');
+    logoWrap.className = 'nl-brand-logo-wrap';
+    const logoImg = document.createElement('img');
+    logoImg.className = 'nl-brand-logo nl-brand-logo-sm';
+    logoImg.src = resolvePage('assets/nammalocal-logo.png');
+    logoImg.alt = t('app.name', 'NammaLocal');
+    logoWrap.appendChild(logoImg);
 
-    const logoText = document.createElement('span');
-    logoText.setAttribute('data-i18n', 'app.name');
-    logoText.textContent = t('app.name', 'Local Business Portal');
-
-    logo.append(logoMark, logoText);
+    logo.append(logoWrap);
 
     const actions = document.createElement('div');
     actions.className = 'header-actions';
-
-    const themeBtn = document.createElement('button');
-    themeBtn.type = 'button';
-    themeBtn.id = 'nav-theme-toggle';
-    themeBtn.className = 'lang-toggle';
-    const syncThemeBtn = () => {
-      const dark = getTheme() === 'dark';
-      const key = dark ? 'nav.themeLight' : 'nav.themeDark';
-      themeBtn.setAttribute('aria-pressed', String(dark));
-      themeBtn.setAttribute('data-i18n', key);
-      themeBtn.textContent = t(key, dark ? 'Light' : 'Dark');
-    };
-    syncThemeBtn();
-    themeBtn.addEventListener('click', () => {
-      const next = getTheme() === 'dark' ? 'light' : 'dark';
-      applyTheme(next);
-      syncThemeBtn();
-    });
-    document.addEventListener('themechange', syncThemeBtn);
 
     const langBtn = document.createElement('button');
     langBtn.type = 'button';
@@ -457,7 +389,7 @@ export async function initNavbar(activeKey = '') {
     }
 
     nav.append(menuBtn, menu);
-    actions.append(themeBtn, langBtn, nav);
+    actions.append(langBtn, nav);
     inner.append(logo, actions);
     header.appendChild(inner);
     root.appendChild(header);

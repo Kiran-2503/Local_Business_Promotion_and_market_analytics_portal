@@ -3,77 +3,277 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-i18n-title="explore.shop">Local Business Portal</title>
+  <title data-i18n-title="explore.shop">Shop details | NammaLocal</title>
   <link rel="stylesheet" href="css/variables.css">
   <link rel="stylesheet" href="css/global.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
   <div id="navbar-root"></div>
   <main class="page-main"><div class="container">
-    <div id="shop" class="card" role="status"></div>
+    <div style="margin-bottom: var(--space-4);">
+      <a href="explore.html" class="btn btn-outline btn-sm">
+        <i data-lucide="arrow-left" aria-hidden="true"></i>
+        <span data-i18n="explore.title">Explore shops</span>
+      </a>
+    </div>
+    <div id="shop" role="status"></div>
   </div></main>
   <script type="module">
     import { initNavbar, initScrollReveal } from './js/utils/ui.js';
     import { t } from './js/utils/i18n.js';
     import { enquiry, reviewForm } from './js/services/customerActions.js';
-    import { getShops, getShop, el, summary, whatsappLink } from './js/services/discoverService.js';
+    import { getShop, el, summary, whatsappLink } from './js/services/discoverService.js';
+
     const auth = await initNavbar('home');
     const box = document.getElementById('shop');
     const id = new URLSearchParams(location.search).get('id');
     box.textContent = t('explore.loading');
     const { data: s, error } = id ? await getShop(id) : { data: null };
-    function link(key, href) {
-      const a = el('a', t(key), 'btn btn-outline');
-      a.href = href; a.target = '_blank'; a.rel = 'noopener';
+
+    function iconBtn(key, href, iconName, variant = 'btn-outline') {
+      const a = el('a', null, `btn ${variant}`);
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      const ic = el('i');
+      ic.setAttribute('data-lucide', iconName);
+      ic.setAttribute('aria-hidden', 'true');
+      a.append(ic, el('span', t(key)));
       return a;
     }
-    function section(key, lines) {
-      const list = el('ul');
-      list.append(...lines.map((x) => el('li', x)));
-      box.append(el('h2', t(key)), lines.length ? list : el('p', t('explore.none')));
+
+    function metaLine(iconName, text) {
+      const row = el('p', null, 'nl-shop-meta-row');
+      row.style.margin = 'var(--space-1) 0';
+      const ic = el('i');
+      ic.setAttribute('data-lucide', iconName);
+      ic.setAttribute('aria-hidden', 'true');
+      row.append(ic, el('span', text));
+      return row;
     }
+
+    function cardHeader(iconName, titleKey) {
+      const head = el('div', null, 'app-card-header');
+      const left = el('div', null, 'nl-shop-meta-row');
+      const ic = el('i');
+      ic.setAttribute('data-lucide', iconName);
+      ic.setAttribute('aria-hidden', 'true');
+      const h2 = el('h2', t(titleKey), 'card-title');
+      h2.style.marginBottom = '0';
+      h2.style.fontSize = 'var(--text-xl)';
+      left.append(ic, h2);
+      head.append(left);
+      return head;
+    }
+
     function render() {
       box.replaceChildren();
-      if (!s) { box.textContent = t(error ? 'explore.error' : 'explore.empty'); return; }
+      if (!s) {
+        const msg = el('div', t(error ? 'explore.error' : 'explore.empty'), 'card');
+        box.append(msg);
+        window.lucide?.createIcons?.();
+        return;
+      }
+
+      // 1. Shop Hero Card
+      const heroCard = el('section', null, 'card');
+      heroCard.style.marginBottom = 'var(--space-5)';
+      const heroGrid = el('div', null, 'nl-shop-hero');
+
+      const media = el('div', null, 'nl-shop-hero-media');
       if (s.image_url) {
         const img = el('img');
-        img.src = s.image_url; img.alt = s.name; img.style.maxWidth = '100%'; img.style.maxHeight = '320px'; img.style.objectFit = 'cover'; img.style.borderRadius = '16px'; img.style.marginBottom = '16px';
-        box.append(img);
+        img.src = s.image_url;
+        img.alt = s.name;
+        media.append(img);
+      } else {
+        const fallback = el('i');
+        fallback.setAttribute('data-lucide', 'store');
+        fallback.setAttribute('aria-hidden', 'true');
+        media.append(fallback);
       }
+
+      const info = el('div');
+      const catBadge = s.categories?.name ? el('span', s.categories.name, 'badge') : null;
+      if (catBadge) {
+        catBadge.style.marginBottom = 'var(--space-2)';
+        info.append(catBadge);
+      }
+      const h1 = el('h1', s.name, 'card-title');
+      info.append(h1, summary(s));
+
+      if (s.description) {
+        const desc = el('p', s.description);
+        desc.style.margin = 'var(--space-3) 0';
+        info.append(desc);
+      }
+      if (s.address || s.locality) {
+        info.append(metaLine('map-pin', [s.address, s.locality].filter(Boolean).join(', ')));
+      }
+      if (s.phone) {
+        info.append(metaLine('phone', s.phone));
+      }
+
       const place = s.latitude != null && s.longitude != null ? `${s.latitude},${s.longitude}` : `${s.name}, ${s.address}`;
       const actions = el('div', null, 'actions-row');
-      actions.append(link('explore.whatsapp', whatsappLink(s.whatsapp_number)),
-        link('explore.directions', `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`));
-      box.append(el('h1', s.name), summary(s), el('p', s.description || ''), el('p', s.address), el('p', s.phone), actions);
-      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-      section('explore.hours', [...s.business_hours].sort((a, b) => a.day - b.day).map((h) =>
-        `${t(`days.${h.day}`)}: ${h.is_closed ? t('explore.closed') : `${h.opens_at?.slice(0, 5)} - ${h.closes_at?.slice(0, 5)}`}`));
-      const activeProducts = s.products.filter((p) => p.is_active);
-      const catCard = el('section', null, 'card');
-      catCard.append(el('h2', t('explore.catalogue'), 'card-title'));
-      if (!activeProducts.length) {
-        catCard.append(el('p', t('explore.none')));
+      actions.append(
+        iconBtn('explore.whatsapp', whatsappLink(s.whatsapp_number), 'message-circle', 'btn-primary'),
+        iconBtn('explore.directions', `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`, 'map-pin', 'btn-outline')
+      );
+      info.append(actions);
+
+      heroGrid.append(media, info);
+      heroCard.append(heroGrid);
+      box.append(heroCard);
+
+      // 2. Hours & Active Offers (2-column)
+      const infoGrid = el('div', null, 'form-grid');
+      infoGrid.style.marginBottom = 'var(--space-5)';
+      infoGrid.style.alignItems = 'start';
+
+      const hoursCard = el('section', null, 'card');
+      hoursCard.append(cardHeader('clock', 'explore.hours'));
+      const sortedHours = [...(s.business_hours || [])].sort((a, b) => a.day - b.day);
+      if (!sortedHours.length) {
+        hoursCard.append(el('p', t('explore.none'), 'field-hint'));
       } else {
-        for (const p of activeProducts) {
+        const hGrid = el('div', null, 'detail-grid');
+        for (const h of sortedHours) {
           const item = el('div', null, 'detail-item');
+          item.append(
+            el('span', t(`days.${h.day}`), 'detail-label'),
+            el('span', h.is_closed ? t('explore.closed') : `${h.opens_at?.slice(0, 5)} - ${h.closes_at?.slice(0, 5)}`, 'detail-value')
+          );
+          hGrid.append(item);
+        }
+        hoursCard.append(hGrid);
+      }
+
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      const activeOffers = (s.offers || []).filter((o) => o.starts_on <= today && o.ends_on >= today);
+      const offersCard = el('section', null, 'card nl-tile-accent');
+      offersCard.append(cardHeader('tag', 'explore.offers'));
+      if (!activeOffers.length) {
+        offersCard.append(el('p', t('explore.none'), 'field-hint'));
+      } else {
+        const oList = el('div', null, 'detail-grid');
+        for (const o of activeOffers) {
+          const item = el('div', null, 'detail-item');
+          item.append(el('strong', o.title));
+          if (o.description) {
+            const d = el('p', o.description);
+            d.style.margin = 'var(--space-1) 0 0';
+            item.append(d);
+          }
+          oList.append(item);
+        }
+        offersCard.append(oList);
+      }
+
+      infoGrid.append(hoursCard, offersCard);
+      box.append(infoGrid);
+
+      // 3. Products & Services (Square Card Grid)
+      const activeProducts = (s.products || []).filter((p) => p.is_active);
+      const catCard = el('section', null, 'card');
+      catCard.style.marginBottom = 'var(--space-5)';
+      catCard.append(cardHeader('package', 'explore.catalogue'));
+      if (!activeProducts.length) {
+        catCard.append(el('p', t('explore.none'), 'field-hint'));
+      } else {
+        const pGrid = el('div', null, 'nl-products-grid');
+        for (const p of activeProducts) {
+          const pCard = el('article', null, 'nl-product-card');
+          pCard.setAttribute('data-reveal', '');
+
+          const thumb = el('div', null, 'nl-product-thumb');
           if (p.image_url) {
             const img = el('img');
             img.src = p.image_url;
             img.alt = p.name;
-            img.style.maxHeight = '64px';
-            img.style.borderRadius = '6px';
-            item.append(img);
+            thumb.append(img);
+          } else {
+            const ic = el('i');
+            ic.setAttribute('data-lucide', 'package');
+            ic.setAttribute('aria-hidden', 'true');
+            thumb.append(ic);
           }
-          item.append(el('span', `${p.name}: ₹${p.price} (${p.availability})`));
-          catCard.append(item);
+
+          const title = el('strong', p.name);
+          const price = el('div', `₹${Number(p.price || 0).toFixed(2)}`, 'nl-product-price');
+          const avail = el('span', t(`shop.${p.availability === 'available' ? 'available' : 'out_of_stock'}`, p.availability),
+            `badge ${p.availability === 'available' ? 'badge-approved' : 'badge-rejected'}`);
+
+          pCard.append(thumb, title);
+          if (p.category) {
+            const cat = el('span', p.category, 'field-hint');
+            pCard.append(cat);
+          }
+          pCard.append(price, avail);
+          pGrid.append(pCard);
         }
+        catCard.append(pGrid);
       }
       box.append(catCard);
-      section('explore.offers', s.offers.filter((o) => o.starts_on <= today && o.ends_on >= today).map((o) => `${o.title}. ${o.description || ''}`));
-      section('explore.reviews', s.reviews.filter((r) => !r.is_hidden).map((r) => `${r.reviewer_name}, ${r.rating}★: ${r.comment || ''}`));
-      box.append(enquiry(s), reviewForm(s, auth));
+
+      // 4. Enquiry & Reviews (2-column)
+      const bottomGrid = el('div', null, 'form-grid');
+      bottomGrid.style.alignItems = 'start';
+
+      const enqCard = el('section', null, 'card');
+      const enqNode = enquiry(s);
+      if (!enqNode.childNodes.length) {
+        enqCard.append(cardHeader('shopping-bag', 'visit.enquiry'), el('p', t('explore.none'), 'field-hint'));
+      } else {
+        enqCard.append(enqNode);
+      }
+
+      const revCard = el('section', null, 'card');
+      revCard.append(cardHeader('star', 'explore.reviews'));
+      const visibleReviews = (s.reviews || []).filter((r) => !r.is_hidden);
+      if (!visibleReviews.length) {
+        revCard.append(el('p', t('explore.none'), 'field-hint'));
+      } else {
+        const rList = el('div', null, 'detail-grid');
+        rList.style.marginBottom = 'var(--space-5)';
+        for (const r of visibleReviews) {
+          const item = el('div', null, 'detail-item');
+          const top = el('div', null, 'app-card-header');
+          top.style.marginBottom = 'var(--space-1)';
+          const starsWrap = el('span', null, 'nl-stars-static');
+          starsWrap.setAttribute('aria-label', `${r.rating} / 5`);
+          for (let i = 1; i <= 5; i += 1) {
+            const st = el('i');
+            st.setAttribute('data-lucide', 'star');
+            st.setAttribute('aria-hidden', 'true');
+            if (i <= r.rating) {
+              st.style.fill = 'currentColor';
+            } else {
+              st.style.color = 'var(--color-border-subtle)';
+            }
+            starsWrap.append(st);
+          }
+          top.append(el('strong', r.reviewer_name), starsWrap);
+          item.append(top);
+          if (r.comment) {
+            const c = el('p', r.comment);
+            c.style.margin = '0';
+            item.append(c);
+          }
+          rList.append(item);
+        }
+        revCard.append(rList);
+      }
+      revCard.append(reviewForm(s, auth));
+
+      bottomGrid.append(enqCard, revCard);
+      box.append(bottomGrid);
+
       initScrollReveal(box);
+      window.lucide?.createIcons?.();
     }
+
     document.addEventListener('languagechange', render);
     render();
   </script>

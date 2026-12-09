@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-i18n-title="explore.title">Local Business Portal</title>
+  <title data-i18n-title="explore.title">Explore shops | NammaLocal</title>
   <link rel="stylesheet" href="css/variables.css">
   <link rel="stylesheet" href="css/global.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
   <div id="navbar-root"></div>
@@ -27,16 +28,29 @@
   <script type="module">
     import { initNavbar, initScrollReveal } from './js/utils/ui.js';
     import { t } from './js/utils/i18n.js';
-    import { getShops, getShop, el, summary, whatsappLink } from './js/services/discoverService.js';
+    import { getShops, el, summary } from './js/services/discoverService.js';
+
     await initNavbar('home');
     const $ = (id) => document.getElementById(id);
     const { data, error } = await getShops();
     const shops = data || [];
+
     const fill = (select, values) => {
       const keep = select.value;
       select.replaceChildren(new Option(t('explore.all'), ''), ...[...new Set(values.filter(Boolean))].sort().map((v) => new Option(v, v)));
       select.value = keep;
     };
+
+    function metaRow(iconName, text) {
+      const row = el('p', null, 'nl-shop-meta-row');
+      row.style.margin = '0';
+      const ic = el('i');
+      ic.setAttribute('data-lucide', iconName);
+      ic.setAttribute('aria-hidden', 'true');
+      row.append(ic, el('span', text));
+      return row;
+    }
+
     function render() {
       fill($('cat'), shops.map((s) => s.categories?.name));
       fill($('loc'), shops.map((s) => s.locality));
@@ -45,24 +59,62 @@
         (!$('cat').value || s.categories?.name === $('cat').value) &&
         (!$('loc').value || s.locality === $('loc').value) &&
         [s.name, ...(s.products || []).filter((p) => p.is_active).map((p) => p.name)].some((n) => n.toLowerCase().includes(q)));
+
       $('state').removeAttribute('data-i18n');
       $('state').textContent = error ? t('explore.error') : found.length ? '' : t('explore.empty');
+
       $('list').replaceChildren(...found.map((s) => {
-        const card = el('article', null, 'card');
+        const card = el('article', null, 'card nl-shop-card');
         card.setAttribute('data-reveal', '');
+
+        const thumb = el('div', null, 'nl-shop-thumb');
         if (s.image_url) {
           const img = el('img');
-          img.src = s.image_url; img.alt = s.name; img.style.width = '100%'; img.style.maxHeight = '180px'; img.style.objectFit = 'cover'; img.style.borderRadius = 'var(--radius-sm)'; img.style.marginBottom = '12px'; img.style.border = '2px solid var(--color-border)';
-          card.append(img);
+          img.src = s.image_url;
+          img.alt = s.name;
+          thumb.append(img);
+        } else {
+          const fallback = el('i');
+          fallback.setAttribute('data-lucide', 'store');
+          fallback.setAttribute('aria-hidden', 'true');
+          thumb.append(fallback);
         }
-        const link = el('a', t('explore.view'), 'btn btn-primary btn-sm');
+
+        const title = el('h2', s.name, 'card-title');
+        title.style.fontSize = 'var(--text-xl)';
+        title.style.marginBottom = '0';
+
+        const catLoc = [s.categories?.name, s.locality].filter(Boolean).join(' · ');
+        const desc = el('p', s.description || '');
+        desc.style.margin = '0';
+        desc.style.color = 'var(--color-text-muted)';
+
+        const link = el('a', null, 'btn btn-primary btn-sm');
         link.href = `business.html?id=${s.id}`;
-        card.append(el('h2', s.name), el('p', [s.categories?.name, s.locality].filter(Boolean).join(', ')),
-          el('p', s.description || ''), el('p', s.phone), summary(s), link);
+        link.style.marginTop = 'auto';
+        const arrow = el('i');
+        arrow.setAttribute('data-lucide', 'arrow-right');
+        arrow.setAttribute('aria-hidden', 'true');
+        link.append(el('span', t('explore.view')), arrow);
+
+        card.append(
+          thumb,
+          title,
+          summary(s),
+          catLoc ? metaRow('map-pin', catLoc) : null,
+          s.description ? desc : null,
+          s.phone ? metaRow('phone', s.phone) : null,
+          link
+        );
+        // Remove null placeholders
+        [...card.childNodes].forEach((n) => { if (!n) n.remove?.(); });
         return card;
       }));
+
       initScrollReveal($('list'));
+      window.lucide?.createIcons?.();
     }
+
     ['q', 'cat', 'loc'].forEach((id) => $(id).addEventListener('input', render));
     document.addEventListener('languagechange', render);
     render();
