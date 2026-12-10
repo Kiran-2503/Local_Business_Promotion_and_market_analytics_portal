@@ -185,6 +185,15 @@ begin
     ) returning id into v_biz_medical;
   end if;
 
+  -- 4. Attach local AI-generated demo shopfront images
+  update public.businesses set image_url = '/assets/demo/shop-grocery.jpg' where id = v_biz_grocery;
+  update public.businesses set image_url = '/assets/demo/shop-stationery.jpg' where id = v_biz_stationery;
+  update public.businesses set image_url = '/assets/demo/shop-restaurant.jpg' where id = v_biz_restaurant;
+  update public.businesses set image_url = '/assets/demo/shop-clothing.jpg' where id = v_biz_clothing;
+  update public.businesses set image_url = '/assets/demo/shop-electronics.svg' where id = v_biz_electronics;
+  update public.businesses set image_url = '/assets/demo/shop-salon.jpg' where id = v_biz_salon;
+  update public.businesses set image_url = '/assets/demo/shop-medical.jpg' where id = v_biz_medical;
+
   -- 4. Business Hours (Mon-Sat open, Sun closed for most; idempotent via unique (business_id, day))
   for v_day in 0..6 loop
     insert into public.business_hours (business_id, day, opens_at, closes_at, is_closed)
