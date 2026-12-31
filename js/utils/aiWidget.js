@@ -1,5 +1,6 @@
 import { t, getLang } from './i18n.js';
 import { resolvePage } from '../auth/auth.js';
+import { renderMarkdown } from './markdown.js';
 
 const STORAGE_KEY = 'nl_ai_history';
 
@@ -7,7 +8,21 @@ function loadHistory(role) {
   try {
     const raw = sessionStorage.getItem(`${STORAGE_KEY}_${role}`);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    const cleaned = [];
+    for (const m of parsed) {
+      if (!m || (m.role !== 'user' && m.role !== 'assistant') || typeof m.text !== 'string' || !m.text.trim()) {
+        continue;
+      }
+      const prev = cleaned[cleaned.length - 1];
+      if (prev && prev.role === m.role && prev.text === m.text) continue;
+      cleaned.push({
+        role: m.role,
+        text: m.text,
+        toolsUsed: Array.isArray(m.toolsUsed) ? m.toolsUsed : undefined,
+      });
+    }
+    return cleaned.slice(-20);
   } catch {
     return [];
   }
@@ -24,22 +39,23 @@ function saveHistory(role, messages) {
 function getSuggestedPrompts(role) {
   if (role === 'owner') {
     return [
-      t('ai.promptOwnerSales', "Summarize today's sales"),
-      t('ai.promptOwnerStock', 'Which products are out of stock?'),
-      t('ai.promptOwnerUdhaar', 'Show Udhaar summary'),
+      t('ai.promptOwnerSales', 'Analyse my business performance'),
+      t('ai.promptOwnerStock', 'Which products are performing poorly?'),
+      t('ai.promptOwnerImprove', 'What should I improve this week?'),
+      t('ai.promptOwnerUdhaar', 'Show my pending Udhaar'),
     ];
   }
   if (role === 'admin') {
     return [
-      t('ai.promptAdminSummary', 'Show platform summary'),
-      t('ai.promptAdminPending', 'List pending applications'),
-      t('ai.promptAdminReviews', 'Show recent reviews'),
+      t('ai.promptAdminSummary', 'Show platform overview'),
+      t('ai.promptAdminPending', 'Analyse pending business applications'),
+      t('ai.promptAdminReviews', 'Review recent reports'),
     ];
   }
   return [
-    t('ai.promptCustShops', 'Find grocery shops nearby'),
-    t('ai.promptCustOffers', 'Show active offers today'),
-    t('ai.promptCustSearch', 'Search for rice or milk'),
+    t('ai.promptCustShops', 'Find businesses near me'),
+    t('ai.promptCustSearch', 'Find products within my budget'),
+    t('ai.promptCustOffers', 'Show businesses offering discounts'),
   ];
 }
 
@@ -159,18 +175,76 @@ export function initAiWidget(auth) {
     }
   }
 
-  function appendBubble(msg) {
+  function appendBubble(msg, options = {}) {
+    const { isLatestAssistant = false, isGreeting = false, onRetry = null } = options;
     const bubble = document.createElement('div');
-    bubble.className = `nl-ai-msg nl-ai-msg-${msg.role}`;
-    const text = document.createElement('div');
-    text.textContent = msg.text;
-    bubble.append(text);
+    bubble.className = `nl-ai-msg nl-ai-msg-${msg.role}${msg.isError ? ' nl-ai-msg-error' : ''}`;
+
+    if (msg.role === 'assistant') {
+      const content = document.createElement('div');
+      content.className = 'nl-ai-markdown';
+      content.appendChild(renderMarkdown(msg.text));
+      bubble.append(content);
+    } else {
+      const text = document.createElement('div');
+      text.textContent = msg.text;
+      bubble.append(text);
+    }
+
     if (msg.toolsUsed?.length) {
       const meta = document.createElement('div');
       meta.className = 'nl-ai-tool-meta';
       meta.textContent = `${t('ai.usedTools', 'Checked')}: ${msg.toolsUsed.join(', ')}`;
       bubble.append(meta);
     }
+
+    if (msg.role === 'assistant' && !isGreeting) {
+      const actions = document.createElement('div');
+      actions.className = 'nl-ai-msg-actions';
+
+      if (!msg.isError && navigator.clipboard) {
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'nl-ai-action-btn';
+        copyBtn.textContent = t('ai.copy', 'Copy');
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(msg.text);
+            copyBtn.textContent = t('ai.copied', 'Copied');
+            setTimeout(() => { copyBtn.textContent = t('ai.copy', 'Copy'); }, 1500);
+          } catch {
+            // Ignore clipboard errors
+          }
+        });
+        actions.append(copyBtn);
+      }
+
+      if (isLatestAssistant && !msg.isError && messages.some((m) => m.role === 'user')) {
+        const regenBtn = document.createElement('button');
+        regenBtn.type = 'button';
+        regenBtn.className = 'nl-ai-action-btn';
+        regenBtn.textContent = t('ai.regenerate', 'Regenerate');
+        regenBtn.addEventListener('click', () => regenerateLastResponse());
+        actions.append(regenBtn);
+      }
+
+      if (msg.isError && typeof onRetry === 'function') {
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'nl-ai-action-btn';
+        retryBtn.textContent = t('ai.retry', 'Retry');
+        retryBtn.addEventListener('click', () => {
+          bubble.remove();
+          onRetry();
+        });
+        actions.append(retryBtn);
+      }
+
+      if (actions.childElementCount > 0) {
+        bubble.append(actions);
+      }
+    }
+
     body.append(bubble);
     body.scrollTop = body.scrollHeight;
   }
@@ -178,12 +252,18 @@ export function initAiWidget(auth) {
   function renderMessages() {
     body.textContent = '';
     if (!messages.length) {
-      appendBubble({
-        role: 'assistant',
-        text: t(`ai.greeting_${role}`, t('ai.greeting', 'Hello! How can I help you today?')),
-      });
+      appendBubble(
+        {
+          role: 'assistant',
+          text: t(`ai.greeting_${role}`, t('ai.greeting', 'Hello! How can I help you today?')),
+        },
+        { isGreeting: true }
+      );
     } else {
-      for (const m of messages) appendBubble(m);
+      const lastAssistantIdx = messages.map((m) => m.role).lastIndexOf('assistant');
+      messages.forEach((m, idx) => {
+        appendBubble(m, { isLatestAssistant: idx === lastAssistantIdx });
+      });
     }
     renderPrompts();
   }
@@ -259,17 +339,10 @@ export function initAiWidget(auth) {
     body.scrollTop = body.scrollHeight;
   }
 
-  async function sendMessage(text) {
-    const trimmed = String(text || '').trim();
-    if (!trimmed || busy) return;
+  async function requestAiReply() {
     busy = true;
-    input.value = '';
     input.disabled = true;
     sendBtn.disabled = true;
-
-    messages.push({ role: 'user', text: trimmed });
-    saveHistory(role, messages);
-    renderMessages();
     const typing = showTyping();
 
     try {
@@ -285,7 +358,10 @@ export function initAiWidget(auth) {
       typing.remove();
 
       if (!res.ok) {
-        appendBubble({ role: 'assistant', text: data.error || t('ai.errorGeneric', 'Could not reach Namma AI.') });
+        appendBubble(
+          { role: 'assistant', text: data.error || t('ai.errorGeneric', 'Could not reach Namma AI.'), isError: true },
+          { onRetry: () => requestAiReply() }
+        );
       } else if (data.type === 'confirmation_required' && data.action) {
         showConfirmationCard(data.action);
       } else {
@@ -299,13 +375,38 @@ export function initAiWidget(auth) {
       }
     } catch {
       typing.remove();
-      appendBubble({ role: 'assistant', text: t('ai.errorGeneric', 'Network error. Please try again.') });
+      appendBubble(
+        { role: 'assistant', text: t('ai.errorGeneric', 'Network error. Please try again.'), isError: true },
+        { onRetry: () => requestAiReply() }
+      );
     } finally {
       busy = false;
       input.disabled = false;
       sendBtn.disabled = false;
       input.focus();
     }
+  }
+
+  async function regenerateLastResponse() {
+    if (busy) return;
+    if (messages.length && messages[messages.length - 1].role === 'assistant') {
+      messages.pop();
+      saveHistory(role, messages);
+      renderMessages();
+    }
+    if (messages.length && messages[messages.length - 1].role === 'user') {
+      await requestAiReply();
+    }
+  }
+
+  async function sendMessage(text) {
+    const trimmed = String(text || '').trim();
+    if (!trimmed || busy) return;
+    input.value = '';
+    messages.push({ role: 'user', text: trimmed });
+    saveHistory(role, messages);
+    renderMessages();
+    await requestAiReply();
   }
 
   fab.addEventListener('click', () => {
