@@ -163,6 +163,57 @@ const OWNER_DECLARATIONS = [
       required: ['title', 'category', 'amount'],
     },
   },
+  {
+    name: 'get_sales_comparison',
+    description: 'Compare current vs previous period sales, bill count, average bill value, expenses, and growth percentage for daily, weekly, or monthly periods.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        period: { type: Type.STRING, description: 'One of: daily, weekly, monthly (default weekly)' },
+      },
+    },
+  },
+  {
+    name: 'get_payment_breakdown',
+    description: 'Get paid vs udhaar (credit) breakdown with amounts, bill counts, and percentages for the last N days (default 30).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        days: { type: Type.NUMBER, description: 'Number of days (1 to 90, default 30)' },
+      },
+    },
+  },
+  {
+    name: 'get_udhaar_ageing',
+    description: 'Get Udhaar credit ageing analysis (0-7, 8-30, 31-60, 60+ days) using actual unpaid credit-entry dates, plus credit added vs collected.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        days: { type: Type.NUMBER, description: 'Period in days for added vs collected comparison (default 30)' },
+      },
+    },
+  },
+  {
+    name: 'get_product_intelligence',
+    description: 'Get top-selling, low-selling, zero-sales, and out-of-stock products for the last N days (default 30).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        days: { type: Type.NUMBER, description: 'Number of days (1 to 90, default 30)' },
+        limit: { type: Type.NUMBER, description: 'Max products per list (default 5)' },
+      },
+    },
+  },
+  {
+    name: 'get_business_intelligence_report',
+    description: 'Generate a comprehensive business intelligence report combining sales comparison, paid vs udhaar breakdown, product intelligence, and Udhaar ageing.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        period: { type: Type.STRING, description: 'One of: daily, weekly, monthly (default weekly)' },
+      },
+    },
+  },
 ];
 
 const ADMIN_DECLARATIONS = [
@@ -593,6 +644,276 @@ export async function executeTool(tool, args = {}, ctx) {
       if (error) return { error: error.message };
       return { rejected_business: data };
     }
+  }
+
+  if (tool === 'get_sales_comparison') {
+    const period = ['daily', 'weekly', 'monthly'].includes(args.period) ? args.period : 'weekly';
+    const days = period === 'daily' ? 1 : period === 'monthly' ? 30 : 7;
+    const currStart = istDateDaysAgo(days - 1);
+    const prevStart = istDateDaysAgo(days * 2 - 1);
+
+    const [billsRes, expRes] = await Promise.all([
+      supabase
+        .from('bills')
+        .select('total_amount, status, created_at')
+        .eq('business_id', businessId)
+        .eq('status', 'completed')
+        .gte('created_at', `${prevStart}T00:00:00+05:30`),
+      supabase
+        .from('expenses')
+        .select('amount, expense_date')
+        .eq('business_id', businessId)
+        .gte('expense_date', prevStart),
+    ]);
+    if (billsRes.error) return { error: billsRes.error.message };
+    if (expRes.error) return { error: expRes.error.message };
+
+    const currBills = [];
+    const prevBills = [];
+    for (const b of billsRes.data || []) {
+      const d = new Date(b.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      if (d >= currStart) currBills.push({ ...b, ist_date: d });
+      else prevBills.push(b);
+    }
+
+    const currSales = currBills.reduce((s, b) => s + Number(b.total_amount), 0);
+    const prevSales = prevBills.reduce((s, b) => s + Number(b.total_amount), 0);
+    const currExp = (expRes.data || []).filter((e) => e.expense_date >= currStart).reduce((s, e) => s + Number(e.amount), 0);
+    const prevExp = (expRes.data || []).filter((e) => e.expense_date < currStart).reduce((s, e) => s + Number(e.amount), 0);
+
+    const growthPct = prevSales > 0 ? Number((((currSales - prevSales) / prevSales) * 100).toFixed(1)) : null;
+    const dailyMap = new Map();
+    for (const b of currBills) {
+      const cur = dailyMap.get(b.ist_date) || { date: b.ist_date, sales: 0, bills: 0 };
+      cur.sales += Number(b.total_amount);
+      cur.bills += 1;
+      dailyMap.set(b.ist_date, cur);
+    }
+
+    return {
+      period,
+      days,
+      current: {
+        start_date: currStart,
+        total_sales: currSales,
+        bill_count: currBills.length,
+        avg_bill_value: currBills.length ? Number((currSales / currBills.length).toFixed(2)) : 0,
+        total_expenses: currExp,
+        estimated_profit: currSales - currExp,
+      },
+      previous: {
+        start_date: prevStart,
+        total_sales: prevSales,
+        bill_count: prevBills.length,
+        avg_bill_value: prevBills.length ? Number((prevSales / prevBills.length).toFixed(2)) : 0,
+        total_expenses: prevExp,
+        estimated_profit: prevSales - prevExp,
+      },
+      revenue_growth_pct: growthPct,
+      daily_trend: Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
+    };
+  }
+
+  if (tool === 'get_payment_breakdown') {
+    const days = Math.min(Math.max(Number(args.days) || 30, 1), 90);
+    const fromDate = istDateDaysAgo(days - 1);
+    const { data, error } = await supabase
+      .from('bills')
+      .select('payment_type, total_amount')
+      .eq('business_id', businessId)
+      .eq('status', 'completed')
+      .gte('created_at', `${fromDate}T00:00:00+05:30`);
+    if (error) return { error: error.message };
+
+    let paidAmt = 0;
+    let paidCount = 0;
+    let udhaarAmt = 0;
+    let udhaarCount = 0;
+    for (const b of data || []) {
+      const amt = Number(b.total_amount);
+      if (b.payment_type === 'udhaar') {
+        udhaarAmt += amt;
+        udhaarCount += 1;
+      } else {
+        paidAmt += amt;
+        paidCount += 1;
+      }
+    }
+    const total = paidAmt + udhaarAmt;
+    return {
+      days,
+      note: 'Breakdown by bills.payment_type (paid vs udhaar credit).',
+      total_sales: total,
+      total_bills: paidCount + udhaarCount,
+      paid: {
+        amount: paidAmt,
+        bill_count: paidCount,
+        percentage: total > 0 ? Number(((paidAmt / total) * 100).toFixed(1)) : 0,
+      },
+      udhaar: {
+        amount: udhaarAmt,
+        bill_count: udhaarCount,
+        percentage: total > 0 ? Number(((udhaarAmt / total) * 100).toFixed(1)) : 0,
+      },
+    };
+  }
+
+  if (tool === 'get_udhaar_ageing') {
+    const days = Math.min(Math.max(Number(args.days) || 30, 1), 90);
+    const fromDate = istDateDaysAgo(days - 1);
+    const { data: customers, error } = await supabase
+      .from('credit_customers')
+      .select('id, name, phone, credit_entries(type, amount, created_at, bills(status))')
+      .eq('business_id', businessId);
+    if (error) return { error: error.message };
+
+    const nowMs = Date.now();
+    const buckets = { '0-7': 0, '8-30': 0, '31-60': 0, '60+': 0 };
+    let totalOutstanding = 0;
+    let periodCreditAdded = 0;
+    let periodCollected = 0;
+    const customerList = [];
+
+    for (const c of customers || []) {
+      const valid = (c.credit_entries || [])
+        .filter((e) => !e.bills || e.bills.status !== 'cancelled')
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
+      const credits = [];
+      let totalPayments = 0;
+      for (const e of valid) {
+        const amt = Number(e.amount);
+        const inPeriod = new Date(e.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) >= fromDate;
+        if (e.type === 'credit') {
+          credits.push({ remaining: amt, created_at: e.created_at });
+          if (inPeriod) periodCreditAdded += amt;
+        } else if (e.type === 'payment') {
+          totalPayments += amt;
+          if (inPeriod) periodCollected += amt;
+        }
+      }
+
+      // FIFO allocate payments to oldest credit entries
+      let payLeft = totalPayments;
+      const custBuckets = { '0-7': 0, '8-30': 0, '31-60': 0, '60+': 0 };
+      let custBalance = 0;
+      for (const cr of credits) {
+        if (payLeft > 0) {
+          const applied = Math.min(cr.remaining, payLeft);
+          cr.remaining -= applied;
+          payLeft -= applied;
+        }
+        if (cr.remaining > 0) {
+          const ageDays = Math.floor((nowMs - new Date(cr.created_at).getTime()) / 86_400_000);
+          const bucket = ageDays <= 7 ? '0-7' : ageDays <= 30 ? '8-30' : ageDays <= 60 ? '31-60' : '60+';
+          buckets[bucket] += cr.remaining;
+          custBuckets[bucket] += cr.remaining;
+          custBalance += cr.remaining;
+        }
+      }
+
+      if (custBalance > 0) {
+        totalOutstanding += custBalance;
+        customerList.push({
+          name: c.name,
+          phone: c.phone,
+          balance: Number(custBalance.toFixed(2)),
+          ageing: custBuckets,
+          overdue_30_plus: Number((custBuckets['31-60'] + custBuckets['60+']).toFixed(2)),
+        });
+      }
+    }
+
+    customerList.sort((a, b) => b.balance - a.balance);
+    return {
+      period_days: days,
+      total_outstanding: Number(totalOutstanding.toFixed(2)),
+      period_credit_added: Number(periodCreditAdded.toFixed(2)),
+      period_collected: Number(periodCollected.toFixed(2)),
+      ageing_buckets: {
+        days_0_7: Number(buckets['0-7'].toFixed(2)),
+        days_8_30: Number(buckets['8-30'].toFixed(2)),
+        days_31_60: Number(buckets['31-60'].toFixed(2)),
+        days_60_plus: Number(buckets['60+'].toFixed(2)),
+      },
+      customers_with_balance: customerList.slice(0, 15),
+    };
+  }
+
+  if (tool === 'get_product_intelligence') {
+    const days = Math.min(Math.max(Number(args.days) || 30, 1), 90);
+    const limit = Math.min(Math.max(Number(args.limit) || 5, 1), 20);
+    const fromDate = istDateDaysAgo(days - 1);
+
+    const [prodRes, itemsRes] = await Promise.all([
+      supabase
+        .from('products')
+        .select('id, name, price, category, availability, is_active')
+        .eq('business_id', businessId)
+        .eq('is_active', true),
+      supabase
+        .from('bill_items')
+        .select('product_id, item_name, quantity, line_total, bills!inner(business_id, status, created_at)')
+        .eq('bills.business_id', businessId)
+        .eq('bills.status', 'completed')
+        .gte('bills.created_at', `${fromDate}T00:00:00+05:30`),
+    ]);
+    if (prodRes.error) return { error: prodRes.error.message };
+    if (itemsRes.error) return { error: itemsRes.error.message };
+
+    const salesByProdId = new Map();
+    for (const item of itemsRes.data || []) {
+      if (!item.product_id) continue;
+      const cur = salesByProdId.get(item.product_id) || { quantity: 0, revenue: 0 };
+      cur.quantity += Number(item.quantity);
+      cur.revenue += Number(item.line_total);
+      salesByProdId.set(item.product_id, cur);
+    }
+
+    const withSales = [];
+    const zeroSales = [];
+    const outOfStock = [];
+    for (const p of prodRes.data || []) {
+      if (p.availability === 'out_of_stock') {
+        outOfStock.push({ name: p.name, category: p.category, price: Number(p.price) });
+      }
+      const s = salesByProdId.get(p.id);
+      if (!s || s.quantity === 0) {
+        zeroSales.push({ name: p.name, category: p.category, price: Number(p.price), availability: p.availability });
+      } else {
+        withSales.push({ name: p.name, category: p.category, quantity_sold: s.quantity, revenue: Number(s.revenue.toFixed(2)) });
+      }
+    }
+
+    withSales.sort((a, b) => b.revenue - a.revenue);
+    const lowSelling = [...withSales].sort((a, b) => a.quantity_sold - b.quantity_sold).slice(0, limit);
+
+    return {
+      days,
+      total_active_products: (prodRes.data || []).length,
+      top_selling_products: withSales.slice(0, limit),
+      low_selling_products: lowSelling,
+      zero_sales_products: zeroSales.slice(0, limit),
+      out_of_stock_products: outOfStock,
+    };
+  }
+
+  if (tool === 'get_business_intelligence_report') {
+    const period = ['daily', 'weekly', 'monthly'].includes(args.period) ? args.period : 'weekly';
+    const days = period === 'daily' ? 1 : period === 'monthly' ? 30 : 7;
+    const [salesComparison, paymentBreakdown, udhaarAgeing, productIntelligence] = await Promise.all([
+      executeTool('get_sales_comparison', { period }, ctx),
+      executeTool('get_payment_breakdown', { days }, ctx),
+      executeTool('get_udhaar_ageing', { days }, ctx),
+      executeTool('get_product_intelligence', { days, limit: 5 }, ctx),
+    ]);
+    return {
+      period,
+      sales_comparison: salesComparison,
+      payment_breakdown: paymentBreakdown,
+      udhaar_ageing: udhaarAgeing,
+      product_intelligence: productIntelligence,
+    };
   }
 
   return { error: 'Unhandled tool.' };

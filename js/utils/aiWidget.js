@@ -39,10 +39,10 @@ function saveHistory(role, messages) {
 function getSuggestedPrompts(role) {
   if (role === 'owner') {
     return [
-      t('ai.promptOwnerSales', 'Analyse my business performance'),
-      t('ai.promptOwnerStock', 'Which products are performing poorly?'),
-      t('ai.promptOwnerImprove', 'What should I improve this week?'),
-      t('ai.promptOwnerUdhaar', 'Show my pending Udhaar'),
+      t('ai.promptOwnerSales', 'Generate my weekly business report'),
+      t('ai.promptOwnerImprove', 'Compare this week vs last week sales'),
+      t('ai.promptOwnerUdhaar', 'Show Udhaar ageing analysis'),
+      t('ai.promptOwnerStock', 'Which products are slow-moving or out of stock?'),
     ];
   }
   if (role === 'admin') {
