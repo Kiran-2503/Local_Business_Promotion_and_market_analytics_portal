@@ -16,5 +16,20 @@ export async function submitSupportMessage({ name, email, topic, message }) {
     .from('support_messages')
     .insert(payload);
 
-  return { error: error || null };
+  if (error) {
+    return { error };
+  }
+
+  try {
+    const { error: fnError } = await supabase.functions.invoke('send-support-notification', {
+      body: payload,
+    });
+    if (fnError) {
+      console.error('Support notification email failed:', fnError);
+    }
+  } catch (notifyErr) {
+    console.error('Support notification invocation error:', notifyErr);
+  }
+
+  return { error: null };
 }
