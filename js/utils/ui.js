@@ -1,6 +1,7 @@
 import { t, initI18n, toggleLanguage } from './i18n.js';
 import { getCurrentAuth, logoutUser, getDashboardPath, resolvePage } from '../auth/auth.js';
 import { initAiWidget } from './aiWidget.js';
+import { submitSupportMessage } from '../services/supportService.js';
 
 if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
   import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js').catch(() => {});
@@ -509,22 +510,18 @@ function openSupportModal(auth) {
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (submitBtn.disabled) return;
       setAlert(alertEl, '');
       if (!form.reportValidity()) return;
       submitBtn.disabled = true;
       try {
-        const res = await fetch('https://formsubmit.co/ajax/kiranc2503@gmail.com', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({
-            name: nameIn.value.trim(),
-            email: emailIn.value.trim(),
-            topic: topicSel.value,
-            message: msgIn.value.trim(),
-            _subject: `[NammaLocal - ${topicSel.value}] from ${nameIn.value.trim()}`,
-          }),
+        const { error } = await submitSupportMessage({
+          name: nameIn.value.trim(),
+          email: emailIn.value.trim(),
+          topic: topicSel.value,
+          message: msgIn.value.trim(),
         });
-        if (!res.ok) throw new Error('Failed');
+        if (error) throw error;
         msgIn.value = '';
         setAlert(alertEl, t('support.sentSuccess', 'Message sent! We will get back to you soon.'), 'success');
       } catch {

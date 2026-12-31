@@ -122,6 +122,7 @@
     import { initNavbar, setAlert } from './js/utils/ui.js';
     import { t } from './js/utils/i18n.js';
     import { getDashboardPath, resolvePage } from './js/auth/auth.js';
+    import { submitSupportMessage } from './js/services/supportService.js';
 
     const auth = await initNavbar('home');
     const guestActions = document.getElementById('home-guest-actions');
@@ -162,6 +163,7 @@
     if (supportForm) {
       supportForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (supportBtn.disabled) return;
         setAlert(supportAlert, '');
         if (!supportForm.reportValidity()) return;
         const name = document.getElementById('support-name').value.trim();
@@ -171,18 +173,8 @@
 
         supportBtn.disabled = true;
         try {
-          const res = await fetch('https://formsubmit.co/ajax/kiranc2503@gmail.com', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({
-              name,
-              email,
-              topic,
-              message,
-              _subject: `[NammaLocal - ${topic}] from ${name}`,
-            }),
-          });
-          if (!res.ok) throw new Error('Failed');
+          const { error } = await submitSupportMessage({ name, email, topic, message });
+          if (error) throw error;
           supportForm.reset();
           setAlert(supportAlert, t('support.sentSuccess', 'Message sent! We will get back to you soon.'), 'success');
         } catch {
