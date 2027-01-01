@@ -89,6 +89,8 @@ export default async function handler(req, res) {
       .from('businesses')
       .select('id, name')
       .eq('owner_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
       .maybeSingle();
     businessId = biz?.id || null;
     businessName = biz?.name || null;
