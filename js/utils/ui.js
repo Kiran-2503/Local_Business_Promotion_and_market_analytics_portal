@@ -425,6 +425,7 @@ export async function initNavbar(activeKey = '') {
   };
 
   render();
+  if (window.lucide) window.lucide.createIcons();
   initAiWidget(auth);
   return auth;
 }
