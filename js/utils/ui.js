@@ -2,6 +2,7 @@ import { t, initI18n, toggleLanguage } from './i18n.js';
 import { getCurrentAuth, logoutUser, getDashboardPath, resolvePage } from '../auth/auth.js';
 import { initAiWidget } from './aiWidget.js';
 import { submitSupportMessage } from '../services/supportService.js';
+import { fetchInsights, markInsightRead, markAllInsightsRead } from '../services/insightsService.js';
 
 if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
   import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js').catch(() => {});
@@ -409,7 +410,13 @@ export async function initNavbar(activeKey = '') {
     }
 
     nav.append(menuBtn, menu);
-    actions.append(langBtn, nav);
+    actions.append(langBtn);
+
+    if (auth?.session?.access_token) {
+      actions.append(createNotificationBell(auth));
+    }
+
+    actions.append(nav);
     inner.append(logo, actions);
     header.appendChild(inner);
     root.appendChild(header);
@@ -535,4 +542,142 @@ function openSupportModal(auth) {
     document.body.appendChild(dialog);
   }
   dialog.showModal();
+}
+
+function createNotificationBell(auth) {
+  const token = auth.session.access_token;
+  const wrap = document.createElement('div');
+  wrap.className = 'nl-notif-wrap';
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'nl-notif-btn';
+  btn.setAttribute('aria-label', t('insights.title', 'AI Insights'));
+  btn.setAttribute('aria-expanded', 'false');
+
+  const icon = document.createElement('i');
+  icon.setAttribute('data-lucide', 'bell');
+  icon.setAttribute('aria-hidden', 'true');
+
+  const badge = document.createElement('span');
+  badge.className = 'nl-notif-badge';
+  badge.hidden = true;
+  btn.append(icon, badge);
+
+  const drawer = document.createElement('section');
+  drawer.className = 'nl-notif-drawer';
+  drawer.hidden = true;
+  drawer.setAttribute('aria-label', t('insights.title', 'AI Insights'));
+
+  const head = document.createElement('div');
+  head.className = 'nl-notif-header';
+  const title = document.createElement('strong');
+  title.textContent = t('insights.title', 'AI Insights');
+
+  const markAllBtn = document.createElement('button');
+  markAllBtn.type = 'button';
+  markAllBtn.className = 'nl-ai-action-btn';
+  markAllBtn.textContent = t('insights.markAllRead', 'Mark all read');
+  head.append(title, markAllBtn);
+
+  const list = document.createElement('div');
+  list.className = 'nl-notif-list';
+  drawer.append(head, list);
+
+  let state = { insights: [], unreadCount: 0 };
+
+  function renderList() {
+    list.textContent = '';
+    if (state.unreadCount > 0) {
+      badge.textContent = String(state.unreadCount > 9 ? '9+' : state.unreadCount);
+      badge.hidden = false;
+    } else {
+      badge.hidden = true;
+    }
+
+    if (!state.insights.length) {
+      const empty = document.createElement('p');
+      empty.className = 'card-subtitle';
+      empty.style.padding = '1rem';
+      empty.textContent = t('insights.empty', 'No insights yet.');
+      list.append(empty);
+      return;
+    }
+
+    for (const item of state.insights) {
+      const card = document.createElement('article');
+      card.className = `nl-notif-item${item.is_read ? '' : ' is-unread'}`;
+
+      const itemHead = document.createElement('div');
+      itemHead.className = 'nl-notif-item-head';
+      const itemTitle = document.createElement('strong');
+      itemTitle.textContent = item.title;
+      const sev = document.createElement('span');
+      sev.className = `badge badge-${item.severity === 'critical' ? 'rejected' : item.severity === 'warning' ? 'pending' : 'approved'}`;
+      sev.textContent = item.severity;
+      itemHead.append(itemTitle, sev);
+
+      const summary = document.createElement('p');
+      summary.style.margin = '0';
+      summary.style.fontSize = '0.85rem';
+      summary.textContent = item.summary;
+
+      const actionsRow = document.createElement('div');
+      actionsRow.className = 'nl-notif-item-actions';
+
+      if (item.action_url) {
+        const link = document.createElement('a');
+        link.className = 'nl-ai-action-btn';
+        link.href = resolvePage(item.action_url);
+        link.textContent = t('insights.openLink', 'View');
+        actionsRow.append(link);
+      }
+
+      if (!item.is_read) {
+        const readBtn = document.createElement('button');
+        readBtn.type = 'button';
+        readBtn.className = 'nl-ai-action-btn';
+        readBtn.textContent = t('insights.markRead', 'Mark read');
+        readBtn.addEventListener('click', async () => {
+          const { ok } = await markInsightRead(token, item.id);
+          if (ok) {
+            item.is_read = true;
+            state.unreadCount = Math.max(0, state.unreadCount - 1);
+            renderList();
+          }
+        });
+        actionsRow.append(readBtn);
+      }
+
+      card.append(itemHead, summary);
+      if (actionsRow.childElementCount > 0) card.append(actionsRow);
+      list.append(card);
+    }
+  }
+
+  markAllBtn.addEventListener('click', async () => {
+    const { ok } = await markAllInsightsRead(token);
+    if (ok) {
+      state.insights.forEach((i) => { i.is_read = true; });
+      state.unreadCount = 0;
+      renderList();
+    }
+  });
+
+  btn.addEventListener('click', () => {
+    const open = drawer.hidden;
+    drawer.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+  });
+
+  wrap.append(btn, drawer);
+
+  fetchInsights(token).then((res) => {
+    if (!res.error) {
+      state = { insights: res.insights, unreadCount: res.unreadCount };
+      renderList();
+    }
+  });
+
+  return wrap;
 }
