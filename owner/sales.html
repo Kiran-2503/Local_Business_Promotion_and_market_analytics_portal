@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -11,7 +11,65 @@
 </head>
 <body data-page="sales">
 <div id="navbar-root"></div>
-<main class="page-main"><div class="container" id="app"></div></main>
+<main class="page-main">
+  <div class="container" id="app"></div>
+  <div class="container" style="margin-top: var(--space-5);">
+    <section id="sales-ai-panel" class="card" hidden>
+      <div class="section-header" style="margin-bottom: var(--space-3);">
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <i data-lucide="sparkles" aria-hidden="true"></i>
+          <h2 class="card-title" style="margin:0;" data-i18n="salesAi.title">AI Sales Insights</h2>
+        </div>
+        <button id="sales-ai-btn" type="button" class="btn btn-primary btn-sm" data-i18n="salesAi.generateBtn">Generate Insights</button>
+      </div>
+      <div id="sales-ai-loading" class="loading-state" data-i18n="salesAi.loading" hidden>Analysing your sales data...</div>
+      <div id="sales-ai-error" class="alert alert-error" role="status" hidden></div>
+      <div id="sales-ai-empty" class="card-subtitle" data-i18n="salesAi.empty" hidden>No completed sales found yet. Create bills to see AI sales insights.</div>
+      <div id="sales-ai-body" class="nl-ai-markdown" hidden></div>
+    </section>
+  </div>
+</main>
 <script type="module" src="../js/owner/owner.js"></script>
+<script type="module">
+  import { getCurrentAuth } from '../js/auth/auth.js';
+  import { t } from '../js/utils/i18n.js';
+  import { renderMarkdown } from '../js/utils/markdown.js';
+  import { fetchSalesInsights } from '../js/services/insightsService.js';
+
+  const auth = await getCurrentAuth();
+  if (auth?.session?.access_token && auth?.profile?.role === 'owner') {
+    const panel = document.getElementById('sales-ai-panel');
+    const btn = document.getElementById('sales-ai-btn');
+    const loadingEl = document.getElementById('sales-ai-loading');
+    const errorEl = document.getElementById('sales-ai-error');
+    const emptyEl = document.getElementById('sales-ai-empty');
+    const bodyEl = document.getElementById('sales-ai-body');
+    panel.hidden = false;
+
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      loadingEl.hidden = false;
+      errorEl.hidden = true;
+      emptyEl.hidden = true;
+      bodyEl.hidden = true;
+
+      const res = await fetchSalesInsights(auth.session.access_token);
+      loadingEl.hidden = true;
+      btn.disabled = false;
+      btn.textContent = t('salesAi.refreshBtn', 'Refresh Insights');
+
+      if (res.error) {
+        errorEl.textContent = res.error;
+        errorEl.hidden = false;
+      } else if (res.empty) {
+        emptyEl.hidden = false;
+      } else {
+        bodyEl.textContent = '';
+        bodyEl.appendChild(renderMarkdown(res.markdown));
+        bodyEl.hidden = false;
+      }
+    });
+  }
+</script>
 </body>
 </html>

@@ -224,7 +224,7 @@ async function buildCustomerInsights(ctx, lang, today) {
 }
 
 export default async function handler(req, res) {
-  if (req.method !== 'GET' && req.method !== 'PATCH') {
+  if (req.method !== 'GET' && req.method !== 'PATCH' && req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
@@ -285,9 +285,219 @@ export default async function handler(req, res) {
     businessName = biz?.name || null;
   }
 
-  const lang = req.query?.lang === 'kn' ? 'kn' : 'en';
+  const lang = (req.method === 'POST' ? req.body?.lang : req.query?.lang) === 'kn' ? 'kn' : 'en';
   const today = istToday();
   const ctx = { supabase, role: profile.role, userId: user.id, businessId, businessName };
+
+  if (req.method === 'POST' && req.body?.mode === 'sales') {
+    if (profile.role !== 'owner' || !businessId) {
+      return res.status(403).json({ error: 'Owner business required.' });
+    }
+    const [salesComp, paymentBreak, prodIntel] = await Promise.all([
+      executeTool('get_sales_comparison', { period: 'weekly' }, ctx),
+      executeTool('get_payment_breakdown', { days: 7 }, ctx),
+      executeTool('get_product_intelligence', { days: 7, limit: 5 }, ctx),
+    ]);
+    if (salesComp.error) return res.status(400).json({ error: salesComp.error });
+
+    const totalBills = (salesComp.current?.bill_count || 0) + (salesComp.previous?.bill_count || 0);
+    if (totalBills === 0) {
+      return res.status(200).json({ empty: true, markdown: '' });
+    }
+
+    const fallback = lang === 'kn'
+      ? `### ಮಾರಾಟ ಸಾರಾಂಶ\n- **ಈ ವಾರದ ಮಾರಾಟ:** ₹${salesComp.current?.total_sales || 0} (${salesComp.current?.bill_count || 0} ಬಿಲ್‌ಗಳು)\n- **ಸರಾಸರಿ ಬಿಲ್:** ₹${salesComp.current?.avg_bill_value || 0}\n- **ಪಾವತಿ ವಿಭಜನೆ:** ಪಾವತಿಸಿದ ₹${paymentBreak.paid?.amount || 0} (${paymentBreak.paid?.percentage || 0}%) | ಉದಾರ್ ₹${paymentBreak.udhaar?.amount || 0} (${paymentBreak.udhaar?.percentage || 0}%)`
+      : `### Sales Summary\n- **7-Day Revenue:** ₹${salesComp.current?.total_sales || 0} (${salesComp.current?.bill_count || 0} bills)\n- **Average Bill:** ₹${salesComp.current?.avg_bill_value || 0}\n- **Paid vs Udhaar:** Paid ₹${paymentBreak.paid?.amount || 0} (${paymentBreak.paid?.percentage || 0}%) | Udhaar ₹${paymentBreak.udhaar?.amount || 0} (${paymentBreak.udhaar?.percentage || 0}%)`;
+
+    let markdown = fallback;
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (apiKey) {
+      try {
+        const ai = new GoogleGenAI({ apiKey });
+        const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+        const langNote = lang === 'kn'
+          ? 'Respond in clear, natural Kannada (ಕನ್ನಡ).'
+          : 'Respond in clear, concise English.';
+        const prompt = [
+          langNote,
+          'You are Namma AI. Analyse the owner sales data below and return a structured Markdown report with:',
+          '1. ### Summary',
+          '2. ### Key Trends & Observations (include Paid vs Udhaar and top products)',
+          '3. ### Actionable Recommendations',
+          'Use INR (₹). Only cite numbers present in the JSON. Never invent figures.',
+          `Data: ${JSON.stringify({ salesComp, paymentBreak, prodIntel })}`,
+        ].join('\n');
+        const response = await ai.models.generateContent({ model, contents: prompt });
+        if (response.text?.trim()) markdown = response.text.trim();
+      } catch {
+        // Use deterministic fallback
+      }
+    }
+
+    return res.status(200).json({ empty: false, markdown });
+  }
+
+  if (req.method === 'POST' && req.body?.mode === 'business_summary') {
+    if (profile.role !== 'owner' || !businessId) {
+      return res.status(403).json({ error: 'Owner business required.' });
+    }
+    const [todaySales, monthlyBI, expenseSummary] = await Promise.all([
+      executeTool('get_today_sales', {}, ctx),
+      executeTool('get_business_intelligence_report', { period: 'monthly' }, ctx),
+      executeTool('get_expense_summary', { days: 30 }, ctx),
+    ]);
+    if (monthlyBI.error) return res.status(400).json({ error: monthlyBI.error });
+
+    const salesComp = monthlyBI.sales_comparison || {};
+    const totalActivity =
+      (todaySales.bill_count || 0) +
+      (salesComp.current?.bill_count || 0) +
+      (salesComp.previous?.bill_count || 0) +
+      (expenseSummary.total_expenses || 0);
+    if (totalActivity === 0) {
+      return res.status(200).json({ empty: true, markdown: '', generatedAt: new Date().toISOString() });
+    }
+
+    const fallback = lang === 'kn'
+      ? `### ವ್ಯಾಪಾರ ಆರೋಗ್ಯ ಸಾರಾಂಶ\n- **ಇಂದಿನ ಮಾರಾಟ:** ₹${todaySales.total_sales || 0} (${todaySales.bill_count || 0} ಬಿಲ್‌ಗಳು)\n- **30 ದಿನಗಳ ಮಾರಾಟ:** ₹${salesComp.current?.total_sales || 0}\n- **30 ದಿನಗಳ ಖರ್ಚು:** ₹${expenseSummary.total_expenses || 0}\n- **ಅಂದಾಜು ಲಾಭ:** ₹${salesComp.current?.estimated_profit || 0}`
+      : `### Overall Business Health Summary\n- **Today's Sales:** ₹${todaySales.total_sales || 0} (${todaySales.bill_count || 0} bills)\n- **30-Day Revenue:** ₹${salesComp.current?.total_sales || 0}\n- **30-Day Expenses:** ₹${expenseSummary.total_expenses || 0}\n- **Estimated Profit:** ₹${salesComp.current?.estimated_profit || 0}`;
+
+    let markdown = fallback;
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (apiKey) {
+      try {
+        const ai = new GoogleGenAI({ apiKey });
+        const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+        const langNote = lang === 'kn'
+          ? 'Respond in clear, natural Kannada (ಕನ್ನಡ).'
+          : 'Respond in clear, concise English.';
+        const prompt = [
+          langNote,
+          'You are Namma AI. Generate a structured Business Health Report from the actual data below:',
+          '1. ### Overall Business Health Summary',
+          '2. ### Sales, Revenue & Financial Observations (Paid vs Udhaar, expenses, estimated profit)',
+          '3. ### Udhaar & Collection Analysis',
+          '4. ### Inventory & Product Observations',
+          '5. ### Risks & Prioritised Actionable Recommendations (explain WHY and WHAT to do)',
+          'Use INR (₹). Only cite numbers present in the JSON. Distinguish actuals from estimates. Never invent figures.',
+          `Data: ${JSON.stringify({ todaySales, monthlyBI, expenseSummary })}`,
+        ].join('\n');
+        const response = await ai.models.generateContent({ model, contents: prompt });
+        if (response.text?.trim()) markdown = response.text.trim();
+      } catch {
+        // Use deterministic fallback
+      }
+    }
+
+    return res.status(200).json({ empty: false, markdown, generatedAt: new Date().toISOString() });
+  }
+
+  if (req.method === 'POST' && req.body?.mode === 'analytics') {
+    if (profile.role !== 'owner' || !businessId) {
+      return res.status(403).json({ error: 'Owner business required.' });
+    }
+    const [weeklyReport, monthlyReport, expenseSummary] = await Promise.all([
+      executeTool('get_business_intelligence_report', { period: 'weekly' }, ctx),
+      executeTool('get_sales_comparison', { period: 'monthly' }, ctx),
+      executeTool('get_expense_summary', { days: 30 }, ctx),
+    ]);
+    if (weeklyReport.error) return res.status(400).json({ error: weeklyReport.error });
+
+    const totalActivity =
+      (monthlyReport.current?.bill_count || 0) +
+      (monthlyReport.previous?.bill_count || 0) +
+      (expenseSummary.total_expenses || 0);
+    if (totalActivity === 0) {
+      return res.status(200).json({ empty: true, markdown: '' });
+    }
+
+    const fallback = lang === 'kn'
+      ? `### ವಿಶ್ಲೇಷಣೆ ಸಾರಾಂಶ\n- **30 ದಿನಗಳ ಮಾರಾಟ:** ₹${monthlyReport.current?.total_sales || 0} (${monthlyReport.current?.bill_count || 0} ಬಿಲ್‌ಗಳು)\n- **30 ದಿನಗಳ ಖರ್ಚು:** ₹${expenseSummary.total_expenses || 0}\n- **ಅಂದಾಜು ಲಾಭ:** ₹${monthlyReport.current?.estimated_profit || 0}`
+      : `### Analytics Summary\n- **30-Day Revenue:** ₹${monthlyReport.current?.total_sales || 0} (${monthlyReport.current?.bill_count || 0} bills)\n- **30-Day Expenses:** ₹${expenseSummary.total_expenses || 0}\n- **Estimated Profit:** ₹${monthlyReport.current?.estimated_profit || 0}`;
+
+    let markdown = fallback;
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (apiKey) {
+      try {
+        const ai = new GoogleGenAI({ apiKey });
+        const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+        const langNote = lang === 'kn'
+          ? 'Respond in clear, natural Kannada (ಕನ್ನಡ).'
+          : 'Respond in clear, concise English.';
+        const prompt = [
+          langNote,
+          'You are Namma AI. Analyse the owner analytics data below and return a structured Markdown report with:',
+          '1. ### Overall Business Performance',
+          '2. ### Key Trends & Patterns (weekly vs monthly, Paid vs Udhaar, top & slow products, expenses)',
+          '3. ### Areas Needing Attention',
+          '4. ### Actionable Recommendations',
+          'Use INR (₹). Only cite numbers present in the JSON. Never invent figures.',
+          `Data: ${JSON.stringify({ weeklyReport, monthlyReport, expenseSummary })}`,
+        ].join('\n');
+        const response = await ai.models.generateContent({ model, contents: prompt });
+        if (response.text?.trim()) markdown = response.text.trim();
+      } catch {
+        // Use deterministic fallback
+      }
+    }
+
+    return res.status(200).json({ empty: false, markdown });
+  }
+
+  if (req.method === 'POST' && req.body?.mode === 'business_summary') {
+    if (profile.role !== 'owner' || !businessId) {
+      return res.status(403).json({ error: 'Owner business required.' });
+    }
+    const [todaySales, monthlyBI, expenseSummary] = await Promise.all([
+      executeTool('get_today_sales', {}, ctx),
+      executeTool('get_business_intelligence_report', { period: 'monthly' }, ctx),
+      executeTool('get_expense_summary', { days: 30 }, ctx),
+    ]);
+    if (monthlyBI.error) return res.status(400).json({ error: monthlyBI.error });
+
+    const salesComp = monthlyBI.sales_comparison || {};
+    const totalActivity =
+      (todaySales.bill_count || 0) +
+      (salesComp.current?.bill_count || 0) +
+      (salesComp.previous?.bill_count || 0) +
+      (expenseSummary.total_expenses || 0);
+    if (totalActivity === 0) {
+      return res.status(200).json({ empty: true, markdown: '', generatedAt: new Date().toISOString() });
+    }
+
+    const fallback = lang === 'kn'
+      ? `### ವ್ಯಾಪಾರ ಆರೋಗ್ಯ ಸಾರಾಂಶ\n- **ಇಂದಿನ ಮಾರಾಟ:** ₹${todaySales.total_sales || 0} (${todaySales.bill_count || 0} ಬಿಲ್‌ಗಳು)\n- **30 ದಿನಗಳ ಮಾರಾಟ:** ₹${salesComp.current?.total_sales || 0}\n- **30 ದಿನಗಳ ಖರ್ಚು:** ₹${expenseSummary.total_expenses || 0}\n- **ಅಂದಾಜು ಲಾಭ:** ₹${salesComp.current?.estimated_profit || 0}`
+      : `### Overall Business Health Summary\n- **Today's Sales:** ₹${todaySales.total_sales || 0} (${todaySales.bill_count || 0} bills)\n- **30-Day Revenue:** ₹${salesComp.current?.total_sales || 0}\n- **30-Day Expenses:** ₹${expenseSummary.total_expenses || 0}\n- **Estimated Profit:** ₹${salesComp.current?.estimated_profit || 0}`;
+
+    let markdown = fallback;
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (apiKey) {
+      try {
+        const ai = new GoogleGenAI({ apiKey });
+        const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+        const langNote = lang === 'kn'
+          ? 'Respond in clear, natural Kannada (ಕನ್ನಡ).'
+          : 'Respond in clear, concise English.';
+        const prompt = [
+          langNote,
+          'You are Namma AI. Generate a structured Business Health Report from the actual data below:',
+          '1. ### Overall Business Health Summary',
+          '2. ### Sales, Revenue & Financial Observations (Paid vs Udhaar, expenses, estimated profit)',
+          '3. ### Udhaar & Collection Analysis',
+          '4. ### Inventory & Product Observations',
+          '5. ### Risks & Prioritised Actionable Recommendations (explain WHY and WHAT to do)',
+          'Use INR (₹). Only cite numbers present in the JSON. Distinguish actuals from estimates. Never invent figures.',
+          `Data: ${JSON.stringify({ todaySales, monthlyBI, expenseSummary })}`,
+        ].join('\n');
+        const response = await ai.models.generateContent({ model, contents: prompt });
+        if (response.text?.trim()) markdown = response.text.trim();
+      } catch {
+        // Use deterministic fallback
+      }
+    }
+
+    return res.status(200).json({ empty: false, markdown, generatedAt: new Date().toISOString() });
+  }
 
   // Check if today's insights have already been evaluated for this user
   const { data: existingToday } = await supabase

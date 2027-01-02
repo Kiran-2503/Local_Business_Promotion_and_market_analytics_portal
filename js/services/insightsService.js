@@ -49,3 +49,60 @@ export async function markAllInsightsRead(token) {
     return { ok: false };
   }
 }
+
+export async function fetchSalesInsights(token) {
+  if (!token) return { empty: false, markdown: '', error: 'Not authenticated' };
+  try {
+    const res = await fetch(resolvePage('api/insights'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ mode: 'sales', lang: getLang() }),
+    });
+    const data = await res.json();
+    if (!res.ok) return { empty: false, markdown: '', error: data.error || 'Failed to generate insights' };
+    return { empty: Boolean(data.empty), markdown: data.markdown || '', error: null };
+  } catch (err) {
+    return { empty: false, markdown: '', error: err?.message || 'Network error' };
+  }
+}
+
+export async function fetchAnalyticsInsights(token) {
+  if (!token) return { empty: false, markdown: '', error: 'Not authenticated' };
+  try {
+    const res = await fetch(resolvePage('api/insights'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ mode: 'analytics', lang: getLang() }),
+    });
+    const data = await res.json();
+    if (!res.ok) return { empty: false, markdown: '', error: data.error || 'Failed to generate insights' };
+    return { empty: Boolean(data.empty), markdown: data.markdown || '', error: null };
+  } catch (err) {
+    return { empty: false, markdown: '', error: err?.message || 'Network error' };
+  }
+}
+
+export async function fetchBusinessSummaryInsights(token) {
+  if (!token) return { empty: false, markdown: '', generatedAt: null, error: 'Not authenticated' };
+  try {
+    const res = await fetch(resolvePage('api/insights'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ mode: 'business_summary', lang: getLang() }),
+    });
+    const data = await res.json();
+    if (!res.ok) return { empty: false, markdown: '', generatedAt: null, error: data.error || 'Failed to generate report' };
+    return { empty: Boolean(data.empty), markdown: data.markdown || '', generatedAt: data.generatedAt || null, error: null };
+  } catch (err) {
+    return { empty: false, markdown: '', generatedAt: null, error: err?.message || 'Network error' };
+  }
+}

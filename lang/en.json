@@ -568,5 +568,27 @@
     "markRead": "Mark read",
     "openLink": "View",
     "error": "Could not load insights."
+  },
+  "salesAi": {
+    "title": "AI Sales Insights",
+    "generateBtn": "Generate Insights",
+    "refreshBtn": "Refresh Insights",
+    "loading": "Analysing your sales data...",
+    "empty": "No completed sales found yet. Create bills to see AI sales insights."
+  },
+  "analyticsAi": {
+    "title": "AI Analytics Insights",
+    "generateBtn": "Generate Insights",
+    "refreshBtn": "Refresh Insights",
+    "loading": "Analysing your business analytics...",
+    "empty": "Not enough analytics data yet. Record bills or expenses to see AI insights."
+  },
+  "summaryAi": {
+    "title": "AI Business Summary",
+    "generateBtn": "Generate Report",
+    "refreshBtn": "Refresh Report",
+    "lastGenerated": "Last generated",
+    "loading": "Generating your business health report...",
+    "empty": "Not enough operational data yet. Record bills or expenses to generate a report."
   }
 }

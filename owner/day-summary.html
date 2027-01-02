@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -11,7 +11,71 @@
 </head>
 <body data-page="day-summary">
 <div id="navbar-root"></div>
-<main class="page-main"><div class="container" id="app"></div></main>
+<main class="page-main">
+  <div class="container" id="app"></div>
+  <div class="container" style="margin-top: var(--space-5);">
+    <section id="summary-ai-panel" class="card" hidden>
+      <div class="section-header" style="margin-bottom: var(--space-3);">
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <i data-lucide="sparkles" aria-hidden="true"></i>
+          <h2 class="card-title" style="margin:0;" data-i18n="summaryAi.title">AI Business Summary</h2>
+        </div>
+        <button id="summary-ai-btn" type="button" class="btn btn-primary btn-sm" data-i18n="summaryAi.generateBtn">Generate Report</button>
+      </div>
+      <p id="summary-ai-timestamp" class="field-hint" style="margin-bottom: var(--space-3);" hidden></p>
+      <div id="summary-ai-loading" class="loading-state" data-i18n="summaryAi.loading" hidden>Generating your business health report...</div>
+      <div id="summary-ai-error" class="alert alert-error" role="status" hidden></div>
+      <div id="summary-ai-empty" class="card-subtitle" data-i18n="summaryAi.empty" hidden>Not enough operational data yet. Record bills or expenses to generate a report.</div>
+      <div id="summary-ai-body" class="nl-ai-markdown" hidden></div>
+    </section>
+  </div>
+</main>
 <script type="module" src="../js/owner/owner.js"></script>
+<script type="module">
+  import { getCurrentAuth } from '../js/auth/auth.js';
+  import { t } from '../js/utils/i18n.js';
+  import { renderMarkdown } from '../js/utils/markdown.js';
+  import { fetchBusinessSummaryInsights } from '../js/services/insightsService.js';
+
+  const auth = await getCurrentAuth();
+  if (auth?.session?.access_token && auth?.profile?.role === 'owner') {
+    const panel = document.getElementById('summary-ai-panel');
+    const btn = document.getElementById('summary-ai-btn');
+    const tsEl = document.getElementById('summary-ai-timestamp');
+    const loadingEl = document.getElementById('summary-ai-loading');
+    const errorEl = document.getElementById('summary-ai-error');
+    const emptyEl = document.getElementById('summary-ai-empty');
+    const bodyEl = document.getElementById('summary-ai-body');
+    panel.hidden = false;
+
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      loadingEl.hidden = false;
+      errorEl.hidden = true;
+      emptyEl.hidden = true;
+      bodyEl.hidden = true;
+
+      const res = await fetchBusinessSummaryInsights(auth.session.access_token);
+      loadingEl.hidden = true;
+      btn.disabled = false;
+      btn.textContent = t('summaryAi.refreshBtn', 'Refresh Report');
+
+      if (res.error) {
+        errorEl.textContent = res.error;
+        errorEl.hidden = false;
+      } else if (res.empty) {
+        emptyEl.hidden = false;
+      } else {
+        if (res.generatedAt) {
+          tsEl.textContent = `${t('summaryAi.lastGenerated', 'Last generated')}: ${new Date(res.generatedAt).toLocaleString()}`;
+          tsEl.hidden = false;
+        }
+        bodyEl.textContent = '';
+        bodyEl.appendChild(renderMarkdown(res.markdown));
+        bodyEl.hidden = false;
+      }
+    });
+  }
+</script>
 </body>
 </html>

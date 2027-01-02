@@ -114,6 +114,21 @@
         </div>
       </section>
     </div>
+  <div class="container" style="margin-top: var(--space-5);">
+    <section id="analytics-ai-panel" class="card" hidden>
+      <div class="section-header" style="margin-bottom: var(--space-3);">
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <i data-lucide="sparkles" aria-hidden="true"></i>
+          <h2 class="card-title" style="margin:0;" data-i18n="analyticsAi.title">AI Analytics Insights</h2>
+        </div>
+        <button id="analytics-ai-btn" type="button" class="btn btn-primary btn-sm" data-i18n="analyticsAi.generateBtn">Generate Insights</button>
+      </div>
+      <div id="analytics-ai-loading" class="loading-state" data-i18n="analyticsAi.loading" hidden>Analysing your business analytics...</div>
+      <div id="analytics-ai-error" class="alert alert-error" role="status" hidden></div>
+      <div id="analytics-ai-empty" class="card-subtitle" data-i18n="analyticsAi.empty" hidden>Not enough analytics data yet. Record bills or expenses to see AI insights.</div>
+      <div id="analytics-ai-body" class="nl-ai-markdown" hidden></div>
+    </section>
+  </div>
   </main>
 
   <script type="module">
@@ -503,5 +518,46 @@
       }
     }
   </script>
+<script type="module">
+  import { getCurrentAuth } from '../js/auth/auth.js';
+  import { t } from '../js/utils/i18n.js';
+  import { renderMarkdown } from '../js/utils/markdown.js';
+  import { fetchAnalyticsInsights } from '../js/services/insightsService.js';
+
+  const auth = await getCurrentAuth();
+  if (auth?.session?.access_token && auth?.profile?.role === 'owner') {
+    const panel = document.getElementById('analytics-ai-panel');
+    const btn = document.getElementById('analytics-ai-btn');
+    const loadingEl = document.getElementById('analytics-ai-loading');
+    const errorEl = document.getElementById('analytics-ai-error');
+    const emptyEl = document.getElementById('analytics-ai-empty');
+    const bodyEl = document.getElementById('analytics-ai-body');
+    panel.hidden = false;
+
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      loadingEl.hidden = false;
+      errorEl.hidden = true;
+      emptyEl.hidden = true;
+      bodyEl.hidden = true;
+
+      const res = await fetchAnalyticsInsights(auth.session.access_token);
+      loadingEl.hidden = true;
+      btn.disabled = false;
+      btn.textContent = t('analyticsAi.refreshBtn', 'Refresh Insights');
+
+      if (res.error) {
+        errorEl.textContent = res.error;
+        errorEl.hidden = false;
+      } else if (res.empty) {
+        emptyEl.hidden = false;
+      } else {
+        bodyEl.textContent = '';
+        bodyEl.appendChild(renderMarkdown(res.markdown));
+        bodyEl.hidden = false;
+      }
+    });
+  }
+</script>
 </body>
 </html>
