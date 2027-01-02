@@ -337,6 +337,82 @@ export default async function handler(req, res) {
     return res.status(200).json({ empty: false, markdown });
   }
 
+  if (req.method === 'POST' && req.body?.mode === 'offers') {
+    if (profile.role !== 'owner' || !businessId) {
+      return res.status(403).json({ error: 'Owner business required.' });
+    }
+    const [prodIntel, offersRes] = await Promise.all([
+      executeTool('get_product_intelligence', { days: 30, limit: 10 }, ctx),
+      ctx.supabase
+        .from('offers')
+        .select('id, title, description, starts_on, ends_on')
+        .eq('business_id', businessId)
+        .order('ends_on', { ascending: false })
+        .limit(10),
+    ]);
+    if (prodIntel.error) return res.status(400).json({ error: prodIntel.error });
+    if ((prodIntel.total_active_products || 0) === 0) {
+      return res.status(200).json({ empty: true, markdown: '', suggestions: [] });
+    }
+
+    const existingOffers = offersRes.data || [];
+    const slow = prodIntel.zero_sales_products?.[0] || prodIntel.low_selling_products?.[0];
+    const top = prodIntel.top_selling_products?.[0];
+    const startDate = today;
+    const endD = new Date();
+    endD.setDate(endD.getDate() + 7);
+    const endDate = endD.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+    const suggestions = [];
+    if (slow) {
+      suggestions.push({
+        title: `Special Offer on ${slow.name}`,
+        description: `Promotional discount on ${slow.name} to boost trial and movement.`,
+        starts_on: startDate,
+        ends_on: endDate,
+      });
+    }
+    if (top && slow) {
+      suggestions.push({
+        title: `Combo: ${top.name} + ${slow.name}`,
+        description: `Bundle popular ${top.name} with ${slow.name} to increase average bill value.`,
+        starts_on: startDate,
+        ends_on: endDate,
+      });
+    }
+
+    const fallback = lang === 'kn'
+      ? `### ಉತ್ಪನ್ನ ಮತ್ತು ಆಫರ್ ಅವಕಾಶಗಳು\n- **ಸಕ್ರಿಯ ಉತ್ಪನ್ನಗಳು:** ${prodIntel.total_active_products}\n- **ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ಆಫರ್‌ಗಳು:** ${existingOffers.length}`
+      : `### Product & Offer Opportunities\n- **Active Products:** ${prodIntel.total_active_products}\n- **Existing Offers:** ${existingOffers.length}`;
+
+    let markdown = fallback;
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (apiKey) {
+      try {
+        const ai = new GoogleGenAI({ apiKey });
+        const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+        const langNote = lang === 'kn'
+          ? 'Respond in clear, natural Kannada (ಕನ್ನಡ).'
+          : 'Respond in clear, concise English.';
+        const prompt = [
+          langNote,
+          'You are Namma AI Offers Advisor. Analyse the product intelligence and existing offers below and return a structured Markdown report with:',
+          '1. ### Product Opportunities (top sellers, slow-moving, zero-sales, out-of-stock)',
+          '2. ### Recommended Promotions (product, offer type, expected benefit, risks)',
+          '3. ### Existing Offer Observations (do not claim causation without evidence)',
+          'Use INR (₹). Only cite products and numbers present in the JSON. Never invent stock or sales.',
+          `Data: ${JSON.stringify({ prodIntel, existingOffers })}`,
+        ].join('\n');
+        const response = await ai.models.generateContent({ model, contents: prompt });
+        if (response.text?.trim()) markdown = response.text.trim();
+      } catch {
+        // Use deterministic fallback
+      }
+    }
+
+    return res.status(200).json({ empty: false, markdown, suggestions });
+  }
+
   if (req.method === 'POST' && req.body?.mode === 'business_summary') {
     if (profile.role !== 'owner' || !businessId) {
       return res.status(403).json({ error: 'Owner business required.' });
@@ -390,6 +466,133 @@ export default async function handler(req, res) {
     }
 
     return res.status(200).json({ empty: false, markdown, generatedAt: new Date().toISOString() });
+  }
+
+  if (req.method === 'POST' && req.body?.mode === 'expenses') {
+    if (profile.role !== 'owner' || !businessId) {
+      return res.status(403).json({ error: 'Owner business required.' });
+    }
+    const [expenseSummary, weeklyComp, monthlyComp] = await Promise.all([
+      executeTool('get_expense_summary', { days: 30 }, ctx),
+      executeTool('get_sales_comparison', { period: 'weekly' }, ctx),
+      executeTool('get_sales_comparison', { period: 'monthly' }, ctx),
+    ]);
+    if (expenseSummary.error) return res.status(400).json({ error: expenseSummary.error });
+
+    if ((expenseSummary.total_expenses || 0) === 0) {
+      return res.status(200).json({ empty: true, markdown: '' });
+    }
+
+    const rev30 = monthlyComp.current?.total_sales || 0;
+    const exp30 = expenseSummary.total_expenses || 0;
+    const ratioPct = rev30 > 0 ? Number(((exp30 / rev30) * 100).toFixed(1)) : null;
+
+    const fallback = lang === 'kn'
+      ? `### ಖರ್ಚು ವಿಶ್ಲೇಷಣೆ\n- **30 ದಿನಗಳ ಒಟ್ಟು ಖರ್ಚು:** ₹${exp30}\n- **30 ದಿನಗಳ ಆದಾಯ:** ₹${rev30}${ratioPct !== null ? ` (ಖರ್ಚು-ಆದಾಯ ಅನುಪಾತ: ${ratioPct}%)` : ''}`
+      : `### Expense Overview\n- **30-Day Total Expenses:** ₹${exp30}\n- **30-Day Revenue:** ₹${rev30}${ratioPct !== null ? ` (Expense-to-Revenue Ratio: ${ratioPct}%)` : ''}`;
+
+    let markdown = fallback;
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (apiKey) {
+      try {
+        const ai = new GoogleGenAI({ apiKey });
+        const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+        const langNote = lang === 'kn'
+          ? 'Respond in clear, natural Kannada (ಕನ್ನಡ).'
+          : 'Respond in clear, concise English.';
+        const prompt = [
+          langNote,
+          'You are Namma AI Expense Advisor. Analyse the owner expense and revenue data below and return a structured Markdown report with:',
+          '1. ### Expense Overview & Category Breakdown',
+          '2. ### Important Observations (weekly vs previous period, expense-to-revenue ratio, profit impact)',
+          '3. ### Cost-Saving Opportunities & Actionable Recommendations',
+          'Use INR (₹). Only cite numbers present in the JSON. Clearly distinguish observations from suggestions. Never invent figures.',
+          `Data: ${JSON.stringify({ expenseSummary, weeklyComp, monthlyComp, expense_to_revenue_pct: ratioPct })}`,
+        ].join('\n');
+        const response = await ai.models.generateContent({ model, contents: prompt });
+        if (response.text?.trim()) markdown = response.text.trim();
+      } catch {
+        // Use deterministic fallback
+      }
+    }
+
+    return res.status(200).json({ empty: false, markdown });
+  }
+
+  if (req.method === 'POST' && req.body?.mode === 'offers') {
+    if (profile.role !== 'owner' || !businessId) {
+      return res.status(403).json({ error: 'Owner business required.' });
+    }
+    const [prodIntel, offersRes] = await Promise.all([
+      executeTool('get_product_intelligence', { days: 30, limit: 10 }, ctx),
+      ctx.supabase
+        .from('offers')
+        .select('id, title, description, starts_on, ends_on')
+        .eq('business_id', businessId)
+        .order('ends_on', { ascending: false })
+        .limit(10),
+    ]);
+    if (prodIntel.error) return res.status(400).json({ error: prodIntel.error });
+    if ((prodIntel.total_active_products || 0) === 0) {
+      return res.status(200).json({ empty: true, markdown: '', suggestions: [] });
+    }
+
+    const existingOffers = offersRes.data || [];
+    const slow = prodIntel.zero_sales_products?.[0] || prodIntel.low_selling_products?.[0];
+    const top = prodIntel.top_selling_products?.[0];
+    const startDate = today;
+    const endD = new Date();
+    endD.setDate(endD.getDate() + 7);
+    const endDate = endD.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+    const suggestions = [];
+    if (slow) {
+      suggestions.push({
+        title: `Special Offer on ${slow.name}`,
+        description: `Promotional discount on ${slow.name} to boost trial and movement.`,
+        starts_on: startDate,
+        ends_on: endDate,
+      });
+    }
+    if (top && slow) {
+      suggestions.push({
+        title: `Combo: ${top.name} + ${slow.name}`,
+        description: `Bundle popular ${top.name} with ${slow.name} to increase average bill value.`,
+        starts_on: startDate,
+        ends_on: endDate,
+      });
+    }
+
+    const fallback = lang === 'kn'
+      ? `### ಉತ್ಪನ್ನ ಮತ್ತು ಆಫರ್ ಅವಕಾಶಗಳು\n- **ಸಕ್ರಿಯ ಉತ್ಪನ್ನಗಳು:** ${prodIntel.total_active_products}\n- **ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ಆಫರ್‌ಗಳು:** ${existingOffers.length}`
+      : `### Product & Offer Opportunities\n- **Active Products:** ${prodIntel.total_active_products}\n- **Existing Offers:** ${existingOffers.length}`;
+
+    let markdown = fallback;
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (apiKey) {
+      try {
+        const ai = new GoogleGenAI({ apiKey });
+        const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+        const langNote = lang === 'kn'
+          ? 'Respond in clear, natural Kannada (ಕನ್ನಡ).'
+          : 'Respond in clear, concise English.';
+        const prompt = [
+          langNote,
+          'You are Namma AI Offers Advisor. Analyse the product intelligence and existing offers below and return a structured Markdown report with:',
+          '1. ### Product Opportunities (top sellers, slow-moving, zero-sales, out-of-stock)',
+          '2. ### Recommended Promotions (product, offer type, expected benefit, risks)',
+          '3. ### Existing Offer Observations (do not claim causation without evidence)',
+          'Use INR (₹). Only cite products and numbers present in the JSON. Never invent stock or sales.',
+          `Data: ${JSON.stringify({ prodIntel, existingOffers })}`,
+        ].join('\n');
+        const response = await ai.models.generateContent({ model, contents: prompt });
+        if (response.text?.trim()) markdown = response.text.trim();
+      } catch {
+        // Use deterministic fallback
+      }
+    }
+
+    return res.status(200).json({ empty: false, markdown, suggestions });
   }
 
   if (req.method === 'POST' && req.body?.mode === 'analytics') {
@@ -444,6 +647,82 @@ export default async function handler(req, res) {
     return res.status(200).json({ empty: false, markdown });
   }
 
+  if (req.method === 'POST' && req.body?.mode === 'offers') {
+    if (profile.role !== 'owner' || !businessId) {
+      return res.status(403).json({ error: 'Owner business required.' });
+    }
+    const [prodIntel, offersRes] = await Promise.all([
+      executeTool('get_product_intelligence', { days: 30, limit: 10 }, ctx),
+      ctx.supabase
+        .from('offers')
+        .select('id, title, description, starts_on, ends_on')
+        .eq('business_id', businessId)
+        .order('ends_on', { ascending: false })
+        .limit(10),
+    ]);
+    if (prodIntel.error) return res.status(400).json({ error: prodIntel.error });
+    if ((prodIntel.total_active_products || 0) === 0) {
+      return res.status(200).json({ empty: true, markdown: '', suggestions: [] });
+    }
+
+    const existingOffers = offersRes.data || [];
+    const slow = prodIntel.zero_sales_products?.[0] || prodIntel.low_selling_products?.[0];
+    const top = prodIntel.top_selling_products?.[0];
+    const startDate = today;
+    const endD = new Date();
+    endD.setDate(endD.getDate() + 7);
+    const endDate = endD.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+    const suggestions = [];
+    if (slow) {
+      suggestions.push({
+        title: `Special Offer on ${slow.name}`,
+        description: `Promotional discount on ${slow.name} to boost trial and movement.`,
+        starts_on: startDate,
+        ends_on: endDate,
+      });
+    }
+    if (top && slow) {
+      suggestions.push({
+        title: `Combo: ${top.name} + ${slow.name}`,
+        description: `Bundle popular ${top.name} with ${slow.name} to increase average bill value.`,
+        starts_on: startDate,
+        ends_on: endDate,
+      });
+    }
+
+    const fallback = lang === 'kn'
+      ? `### ಉತ್ಪನ್ನ ಮತ್ತು ಆಫರ್ ಅವಕಾಶಗಳು\n- **ಸಕ್ರಿಯ ಉತ್ಪನ್ನಗಳು:** ${prodIntel.total_active_products}\n- **ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ಆಫರ್‌ಗಳು:** ${existingOffers.length}`
+      : `### Product & Offer Opportunities\n- **Active Products:** ${prodIntel.total_active_products}\n- **Existing Offers:** ${existingOffers.length}`;
+
+    let markdown = fallback;
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (apiKey) {
+      try {
+        const ai = new GoogleGenAI({ apiKey });
+        const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+        const langNote = lang === 'kn'
+          ? 'Respond in clear, natural Kannada (ಕನ್ನಡ).'
+          : 'Respond in clear, concise English.';
+        const prompt = [
+          langNote,
+          'You are Namma AI Offers Advisor. Analyse the product intelligence and existing offers below and return a structured Markdown report with:',
+          '1. ### Product Opportunities (top sellers, slow-moving, zero-sales, out-of-stock)',
+          '2. ### Recommended Promotions (product, offer type, expected benefit, risks)',
+          '3. ### Existing Offer Observations (do not claim causation without evidence)',
+          'Use INR (₹). Only cite products and numbers present in the JSON. Never invent stock or sales.',
+          `Data: ${JSON.stringify({ prodIntel, existingOffers })}`,
+        ].join('\n');
+        const response = await ai.models.generateContent({ model, contents: prompt });
+        if (response.text?.trim()) markdown = response.text.trim();
+      } catch {
+        // Use deterministic fallback
+      }
+    }
+
+    return res.status(200).json({ empty: false, markdown, suggestions });
+  }
+
   if (req.method === 'POST' && req.body?.mode === 'business_summary') {
     if (profile.role !== 'owner' || !businessId) {
       return res.status(403).json({ error: 'Owner business required.' });
@@ -497,6 +776,133 @@ export default async function handler(req, res) {
     }
 
     return res.status(200).json({ empty: false, markdown, generatedAt: new Date().toISOString() });
+  }
+
+  if (req.method === 'POST' && req.body?.mode === 'expenses') {
+    if (profile.role !== 'owner' || !businessId) {
+      return res.status(403).json({ error: 'Owner business required.' });
+    }
+    const [expenseSummary, weeklyComp, monthlyComp] = await Promise.all([
+      executeTool('get_expense_summary', { days: 30 }, ctx),
+      executeTool('get_sales_comparison', { period: 'weekly' }, ctx),
+      executeTool('get_sales_comparison', { period: 'monthly' }, ctx),
+    ]);
+    if (expenseSummary.error) return res.status(400).json({ error: expenseSummary.error });
+
+    if ((expenseSummary.total_expenses || 0) === 0) {
+      return res.status(200).json({ empty: true, markdown: '' });
+    }
+
+    const rev30 = monthlyComp.current?.total_sales || 0;
+    const exp30 = expenseSummary.total_expenses || 0;
+    const ratioPct = rev30 > 0 ? Number(((exp30 / rev30) * 100).toFixed(1)) : null;
+
+    const fallback = lang === 'kn'
+      ? `### ಖರ್ಚು ವಿಶ್ಲೇಷಣೆ\n- **30 ದಿನಗಳ ಒಟ್ಟು ಖರ್ಚು:** ₹${exp30}\n- **30 ದಿನಗಳ ಆದಾಯ:** ₹${rev30}${ratioPct !== null ? ` (ಖರ್ಚು-ಆದಾಯ ಅನುಪಾತ: ${ratioPct}%)` : ''}`
+      : `### Expense Overview\n- **30-Day Total Expenses:** ₹${exp30}\n- **30-Day Revenue:** ₹${rev30}${ratioPct !== null ? ` (Expense-to-Revenue Ratio: ${ratioPct}%)` : ''}`;
+
+    let markdown = fallback;
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (apiKey) {
+      try {
+        const ai = new GoogleGenAI({ apiKey });
+        const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+        const langNote = lang === 'kn'
+          ? 'Respond in clear, natural Kannada (ಕನ್ನಡ).'
+          : 'Respond in clear, concise English.';
+        const prompt = [
+          langNote,
+          'You are Namma AI Expense Advisor. Analyse the owner expense and revenue data below and return a structured Markdown report with:',
+          '1. ### Expense Overview & Category Breakdown',
+          '2. ### Important Observations (weekly vs previous period, expense-to-revenue ratio, profit impact)',
+          '3. ### Cost-Saving Opportunities & Actionable Recommendations',
+          'Use INR (₹). Only cite numbers present in the JSON. Clearly distinguish observations from suggestions. Never invent figures.',
+          `Data: ${JSON.stringify({ expenseSummary, weeklyComp, monthlyComp, expense_to_revenue_pct: ratioPct })}`,
+        ].join('\n');
+        const response = await ai.models.generateContent({ model, contents: prompt });
+        if (response.text?.trim()) markdown = response.text.trim();
+      } catch {
+        // Use deterministic fallback
+      }
+    }
+
+    return res.status(200).json({ empty: false, markdown });
+  }
+
+  if (req.method === 'POST' && req.body?.mode === 'offers') {
+    if (profile.role !== 'owner' || !businessId) {
+      return res.status(403).json({ error: 'Owner business required.' });
+    }
+    const [prodIntel, offersRes] = await Promise.all([
+      executeTool('get_product_intelligence', { days: 30, limit: 10 }, ctx),
+      ctx.supabase
+        .from('offers')
+        .select('id, title, description, starts_on, ends_on')
+        .eq('business_id', businessId)
+        .order('ends_on', { ascending: false })
+        .limit(10),
+    ]);
+    if (prodIntel.error) return res.status(400).json({ error: prodIntel.error });
+    if ((prodIntel.total_active_products || 0) === 0) {
+      return res.status(200).json({ empty: true, markdown: '', suggestions: [] });
+    }
+
+    const existingOffers = offersRes.data || [];
+    const slow = prodIntel.zero_sales_products?.[0] || prodIntel.low_selling_products?.[0];
+    const top = prodIntel.top_selling_products?.[0];
+    const startDate = today;
+    const endD = new Date();
+    endD.setDate(endD.getDate() + 7);
+    const endDate = endD.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+    const suggestions = [];
+    if (slow) {
+      suggestions.push({
+        title: `Special Offer on ${slow.name}`,
+        description: `Promotional discount on ${slow.name} to boost trial and movement.`,
+        starts_on: startDate,
+        ends_on: endDate,
+      });
+    }
+    if (top && slow) {
+      suggestions.push({
+        title: `Combo: ${top.name} + ${slow.name}`,
+        description: `Bundle popular ${top.name} with ${slow.name} to increase average bill value.`,
+        starts_on: startDate,
+        ends_on: endDate,
+      });
+    }
+
+    const fallback = lang === 'kn'
+      ? `### ಉತ್ಪನ್ನ ಮತ್ತು ಆಫರ್ ಅವಕಾಶಗಳು\n- **ಸಕ್ರಿಯ ಉತ್ಪನ್ನಗಳು:** ${prodIntel.total_active_products}\n- **ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ಆಫರ್‌ಗಳು:** ${existingOffers.length}`
+      : `### Product & Offer Opportunities\n- **Active Products:** ${prodIntel.total_active_products}\n- **Existing Offers:** ${existingOffers.length}`;
+
+    let markdown = fallback;
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (apiKey) {
+      try {
+        const ai = new GoogleGenAI({ apiKey });
+        const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+        const langNote = lang === 'kn'
+          ? 'Respond in clear, natural Kannada (ಕನ್ನಡ).'
+          : 'Respond in clear, concise English.';
+        const prompt = [
+          langNote,
+          'You are Namma AI Offers Advisor. Analyse the product intelligence and existing offers below and return a structured Markdown report with:',
+          '1. ### Product Opportunities (top sellers, slow-moving, zero-sales, out-of-stock)',
+          '2. ### Recommended Promotions (product, offer type, expected benefit, risks)',
+          '3. ### Existing Offer Observations (do not claim causation without evidence)',
+          'Use INR (₹). Only cite products and numbers present in the JSON. Never invent stock or sales.',
+          `Data: ${JSON.stringify({ prodIntel, existingOffers })}`,
+        ].join('\n');
+        const response = await ai.models.generateContent({ model, contents: prompt });
+        if (response.text?.trim()) markdown = response.text.trim();
+      } catch {
+        // Use deterministic fallback
+      }
+    }
+
+    return res.status(200).json({ empty: false, markdown, suggestions });
   }
 
   // Check if today's insights have already been evaluated for this user

@@ -590,5 +590,20 @@
     "lastGenerated": "Last generated",
     "loading": "Generating your business health report...",
     "empty": "Not enough operational data yet. Record bills or expenses to generate a report."
+  },
+  "expenseAi": {
+    "title": "AI Expense Advisor",
+    "generateBtn": "Generate Insights",
+    "refreshBtn": "Refresh Insights",
+    "loading": "Analysing your expenses...",
+    "empty": "No expenses recorded yet. Add expenses to see AI cost-saving insights."
+  },
+  "offersAi": {
+    "title": "AI Offers Advisor",
+    "generateBtn": "Generate Suggestions",
+    "refreshBtn": "Refresh Suggestions",
+    "useIdeaBtn": "Use This Idea",
+    "loading": "Analysing products and offers...",
+    "empty": "Add active products to your catalogue to get AI offer suggestions."
   }
 }

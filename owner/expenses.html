@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -11,7 +11,65 @@
 </head>
 <body data-page="expenses">
 <div id="navbar-root"></div>
-<main class="page-main"><div class="container" id="app"></div></main>
+<main class="page-main">
+  <div class="container" id="app"></div>
+  <div class="container" style="margin-top: var(--space-5);">
+    <section id="expense-ai-panel" class="card" hidden>
+      <div class="section-header" style="margin-bottom: var(--space-3);">
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <i data-lucide="sparkles" aria-hidden="true"></i>
+          <h2 class="card-title" style="margin:0;" data-i18n="expenseAi.title">AI Expense Advisor</h2>
+        </div>
+        <button id="expense-ai-btn" type="button" class="btn btn-primary btn-sm" data-i18n="expenseAi.generateBtn">Generate Insights</button>
+      </div>
+      <div id="expense-ai-loading" class="loading-state" data-i18n="expenseAi.loading" hidden>Analysing your expenses...</div>
+      <div id="expense-ai-error" class="alert alert-error" role="status" hidden></div>
+      <div id="expense-ai-empty" class="card-subtitle" data-i18n="expenseAi.empty" hidden>No expenses recorded yet. Add expenses to see AI cost-saving insights.</div>
+      <div id="expense-ai-body" class="nl-ai-markdown" hidden></div>
+    </section>
+  </div>
+</main>
 <script type="module" src="../js/owner/owner.js"></script>
+<script type="module">
+  import { getCurrentAuth } from '../js/auth/auth.js';
+  import { t } from '../js/utils/i18n.js';
+  import { renderMarkdown } from '../js/utils/markdown.js';
+  import { fetchExpenseInsights } from '../js/services/insightsService.js';
+
+  const auth = await getCurrentAuth();
+  if (auth?.session?.access_token && auth?.profile?.role === 'owner') {
+    const panel = document.getElementById('expense-ai-panel');
+    const btn = document.getElementById('expense-ai-btn');
+    const loadingEl = document.getElementById('expense-ai-loading');
+    const errorEl = document.getElementById('expense-ai-error');
+    const emptyEl = document.getElementById('expense-ai-empty');
+    const bodyEl = document.getElementById('expense-ai-body');
+    panel.hidden = false;
+
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      loadingEl.hidden = false;
+      errorEl.hidden = true;
+      emptyEl.hidden = true;
+      bodyEl.hidden = true;
+
+      const res = await fetchExpenseInsights(auth.session.access_token);
+      loadingEl.hidden = true;
+      btn.disabled = false;
+      btn.textContent = t('expenseAi.refreshBtn', 'Refresh Insights');
+
+      if (res.error) {
+        errorEl.textContent = res.error;
+        errorEl.hidden = false;
+      } else if (res.empty) {
+        emptyEl.hidden = false;
+      } else {
+        bodyEl.textContent = '';
+        bodyEl.appendChild(renderMarkdown(res.markdown));
+        bodyEl.hidden = false;
+      }
+    });
+  }
+</script>
 </body>
 </html>

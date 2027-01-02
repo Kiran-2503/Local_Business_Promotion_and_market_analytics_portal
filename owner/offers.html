@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -11,7 +11,100 @@
 </head>
 <body data-page="offers">
 <div id="navbar-root"></div>
-<main class="page-main"><div class="container" id="app"></div></main>
+<main class="page-main">
+  <div class="container" id="app"></div>
+  <div class="container" style="margin-top: var(--space-5);">
+    <section id="offers-ai-panel" class="card" hidden>
+      <div class="section-header" style="margin-bottom: var(--space-3);">
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <i data-lucide="sparkles" aria-hidden="true"></i>
+          <h2 class="card-title" style="margin:0;" data-i18n="offersAi.title">AI Offers Advisor</h2>
+        </div>
+        <button id="offers-ai-btn" type="button" class="btn btn-primary btn-sm" data-i18n="offersAi.generateBtn">Generate Suggestions</button>
+      </div>
+      <div id="offers-ai-loading" class="loading-state" data-i18n="offersAi.loading" hidden>Analysing products and offers...</div>
+      <div id="offers-ai-error" class="alert alert-error" role="status" hidden></div>
+      <div id="offers-ai-empty" class="card-subtitle" data-i18n="offersAi.empty" hidden>Add active products to your catalogue to get AI offer suggestions.</div>
+      <div id="offers-ai-body" class="nl-ai-markdown" hidden></div>
+      <div id="offers-ai-ideas" class="actions-row" style="margin-top: var(--space-3);" hidden></div>
+    </section>
+  </div>
+</main>
 <script type="module" src="../js/owner/owner.js"></script>
+<script type="module">
+  import { getCurrentAuth } from '../js/auth/auth.js';
+  import { t } from '../js/utils/i18n.js';
+  import { renderMarkdown } from '../js/utils/markdown.js';
+  import { fetchOffersInsights } from '../js/services/insightsService.js';
+
+  const auth = await getCurrentAuth();
+  if (auth?.session?.access_token && auth?.profile?.role === 'owner') {
+    const panel = document.getElementById('offers-ai-panel');
+    const btn = document.getElementById('offers-ai-btn');
+    const loadingEl = document.getElementById('offers-ai-loading');
+    const errorEl = document.getElementById('offers-ai-error');
+    const emptyEl = document.getElementById('offers-ai-empty');
+    const bodyEl = document.getElementById('offers-ai-body');
+    const ideasEl = document.getElementById('offers-ai-ideas');
+    panel.hidden = false;
+
+    function prefillOfferForm(idea) {
+      const app = document.getElementById('app');
+      const titleInput = app?.querySelector('input[name="title"], #offer-title, input[type="text"]');
+      const descInput = app?.querySelector('textarea[name="description"], #offer-description, textarea');
+      const dateInputs = app?.querySelectorAll('input[type="date"]') || [];
+      if (titleInput) {
+        titleInput.value = idea.title || '';
+        titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (descInput) {
+        descInput.value = idea.description || '';
+        descInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (dateInputs[0] && idea.starts_on) dateInputs[0].value = idea.starts_on;
+      if (dateInputs[1] && idea.ends_on) dateInputs[1].value = idea.ends_on;
+      titleInput?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      titleInput?.focus();
+    }
+
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      loadingEl.hidden = false;
+      errorEl.hidden = true;
+      emptyEl.hidden = true;
+      bodyEl.hidden = true;
+      ideasEl.hidden = true;
+      ideasEl.textContent = '';
+
+      const res = await fetchOffersInsights(auth.session.access_token);
+      loadingEl.hidden = true;
+      btn.disabled = false;
+      btn.textContent = t('offersAi.refreshBtn', 'Refresh Suggestions');
+
+      if (res.error) {
+        errorEl.textContent = res.error;
+        errorEl.hidden = false;
+      } else if (res.empty) {
+        emptyEl.hidden = false;
+      } else {
+        bodyEl.textContent = '';
+        bodyEl.appendChild(renderMarkdown(res.markdown));
+        bodyEl.hidden = false;
+
+        if (res.suggestions.length > 0) {
+          for (const idea of res.suggestions) {
+            const ideaBtn = document.createElement('button');
+            ideaBtn.type = 'button';
+            ideaBtn.className = 'btn btn-outline btn-sm';
+            ideaBtn.textContent = `${t('offersAi.useIdeaBtn', 'Use This Idea')}: ${idea.title}`;
+            ideaBtn.addEventListener('click', () => prefillOfferForm(idea));
+            ideasEl.appendChild(ideaBtn);
+          }
+          ideasEl.hidden = false;
+        }
+      }
+    });
+  }
+</script>
 </body>
 </html>

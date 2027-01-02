@@ -106,3 +106,46 @@ export async function fetchBusinessSummaryInsights(token) {
     return { empty: false, markdown: '', generatedAt: null, error: err?.message || 'Network error' };
   }
 }
+
+export async function fetchExpenseInsights(token) {
+  if (!token) return { empty: false, markdown: '', error: 'Not authenticated' };
+  try {
+    const res = await fetch(resolvePage('api/insights'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ mode: 'expenses', lang: getLang() }),
+    });
+    const data = await res.json();
+    if (!res.ok) return { empty: false, markdown: '', error: data.error || 'Failed to generate expense insights' };
+    return { empty: Boolean(data.empty), markdown: data.markdown || '', error: null };
+  } catch (err) {
+    return { empty: false, markdown: '', error: err?.message || 'Network error' };
+  }
+}
+
+export async function fetchOffersInsights(token) {
+  if (!token) return { empty: false, markdown: '', suggestions: [], error: 'Not authenticated' };
+  try {
+    const res = await fetch(resolvePage('api/insights'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ mode: 'offers', lang: getLang() }),
+    });
+    const data = await res.json();
+    if (!res.ok) return { empty: false, markdown: '', suggestions: [], error: data.error || 'Failed to generate suggestions' };
+    return {
+      empty: Boolean(data.empty),
+      markdown: data.markdown || '',
+      suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+      error: null,
+    };
+  } catch (err) {
+    return { empty: false, markdown: '', suggestions: [], error: err?.message || 'Network error' };
+  }
+}
