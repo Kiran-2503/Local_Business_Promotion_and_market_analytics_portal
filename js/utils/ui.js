@@ -425,6 +425,12 @@ export async function initNavbar(activeKey = '') {
   };
 
   render();
+  if (auth?.session?.access_token && !document.querySelector('.nl-desktop-notif')) {
+    const desktopNotif = document.createElement('div');
+    desktopNotif.className = 'nl-desktop-notif';
+    desktopNotif.append(createNotificationBell(auth));
+    document.body.append(desktopNotif);
+  }
   if (window.lucide) window.lucide.createIcons();
   initAiWidget(auth);
   return auth;
@@ -556,9 +562,21 @@ function createNotificationBell(auth) {
   btn.setAttribute('aria-label', t('insights.title', 'AI Insights'));
   btn.setAttribute('aria-expanded', 'false');
 
-  const icon = document.createElement('i');
-  icon.setAttribute('data-lucide', 'bell');
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('width', '18');
+  icon.setAttribute('height', '18');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('fill', 'none');
+  icon.setAttribute('stroke', 'currentColor');
+  icon.setAttribute('stroke-width', '2');
+  icon.setAttribute('stroke-linecap', 'round');
+  icon.setAttribute('stroke-linejoin', 'round');
   icon.setAttribute('aria-hidden', 'true');
+  const p1 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p1.setAttribute('d', 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9');
+  const p2 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p2.setAttribute('d', 'M13.73 21a2 2 0 0 1-3.46 0');
+  icon.append(p1, p2);
 
   const badge = document.createElement('span');
   badge.className = 'nl-notif-badge';
