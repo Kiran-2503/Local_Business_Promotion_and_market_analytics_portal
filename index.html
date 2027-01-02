@@ -46,6 +46,48 @@
             <a id="home-dashboard-link" class="btn btn-primary" href="#" data-i18n="home.dashboardCta">Go to Dashboard</a>
           </span>
         </div>
+
+        <form id="mp-search-form" class="nl-mp-search" role="search">
+          <input id="mp-search-q" type="search" data-i18n-placeholder="marketplace.searchPlaceholder" placeholder="Search shops, products, or categories...">
+          <input id="mp-search-loc" type="text" data-i18n-placeholder="marketplace.localityPlaceholder" placeholder="Locality (optional)">
+          <button type="submit" class="btn btn-primary btn-sm" data-i18n="marketplace.searchBtn">Search</button>
+          <button id="mp-clear-loc" type="button" class="btn btn-outline btn-sm" data-i18n="marketplace.clearLocality" hidden>Clear</button>
+        </form>
+      </section>
+
+      <!-- Marketplace Sections -->
+      <div id="mp-loading" class="card loading-state nl-mp-section" data-i18n="marketplace.loading">Loading marketplace...</div>
+      <div id="mp-error" class="alert alert-error nl-mp-section" role="status" hidden></div>
+
+      <section id="mp-categories-sec" class="nl-mp-section" hidden>
+        <div class="section-header">
+          <h2 class="card-title" data-i18n="marketplace.categoriesTitle">Browse by Category</h2>
+        </div>
+        <div id="mp-categories" class="nl-mp-cat-grid"></div>
+      </section>
+
+      <section id="mp-businesses-sec" class="nl-mp-section" hidden>
+        <div class="section-header">
+          <h2 class="card-title" data-i18n="marketplace.businessesTitle">Featured Local Businesses</h2>
+          <a href="explore.html" class="btn btn-outline btn-sm" data-i18n="marketplace.viewAll">View All</a>
+        </div>
+        <div id="mp-businesses" class="nl-mp-grid"></div>
+      </section>
+
+      <section id="mp-offers-sec" class="nl-mp-section" hidden>
+        <div class="section-header">
+          <h2 class="card-title" data-i18n="marketplace.offersTitle">Today's Offers</h2>
+          <a href="explore.html" class="btn btn-outline btn-sm" data-i18n="marketplace.viewAll">View All</a>
+        </div>
+        <div id="mp-offers" class="nl-mp-grid"></div>
+      </section>
+
+      <section id="mp-products-sec" class="nl-mp-section" hidden>
+        <div class="section-header">
+          <h2 class="card-title" data-i18n="marketplace.productsTitle">New Arrivals &amp; Products</h2>
+          <a href="explore.html" class="btn btn-outline btn-sm" data-i18n="marketplace.viewAll">View All</a>
+        </div>
+        <div id="mp-products" class="nl-mp-grid"></div>
       </section>
 
       <div class="form-grid">
@@ -123,6 +165,7 @@
     import { t } from './js/utils/i18n.js';
     import { getDashboardPath, resolvePage } from './js/auth/auth.js';
     import { submitSupportMessage } from './js/services/supportService.js';
+    import { getMarketplaceData, isOpen } from './js/services/discoverService.js';
 
     const auth = await initNavbar('home');
     const guestActions = document.getElementById('home-guest-actions');
@@ -185,6 +228,140 @@
       });
     }
     if (window.lucide) window.lucide.createIcons();
+
+    const searchForm = document.getElementById('mp-search-form');
+    const searchQ = document.getElementById('mp-search-q');
+    const searchLoc = document.getElementById('mp-search-loc');
+    const clearLocBtn = document.getElementById('mp-clear-loc');
+
+    searchLoc?.addEventListener('input', () => {
+      clearLocBtn.hidden = !searchLoc.value.trim();
+    });
+    clearLocBtn?.addEventListener('click', () => {
+      searchLoc.value = '';
+      clearLocBtn.hidden = true;
+      loadMarketplace('');
+    });
+    searchForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const params = new URLSearchParams();
+      if (searchQ.value.trim()) params.set('q', searchQ.value.trim());
+      if (searchLoc.value.trim()) params.set('locality', searchLoc.value.trim());
+      const qs = params.toString();
+      window.location.href = resolvePage(qs ? `explore.html?${qs}` : 'explore.html');
+    });
+
+    async function loadMarketplace(locality = '') {
+      const loadingEl = document.getElementById('mp-loading');
+      const errorEl = document.getElementById('mp-error');
+      loadingEl.hidden = false;
+      errorEl.hidden = true;
+
+      const { categories, businesses, products, offers, error } = await getMarketplaceData(locality);
+      loadingEl.hidden = true;
+
+      if (error) {
+        setAlert(errorEl, t('marketplace.error', 'Could not load marketplace data.'), 'error');
+        return;
+      }
+
+      const catEl = document.getElementById('mp-categories');
+      catEl.textContent = '';
+      if (categories.length) {
+        for (const c of categories) {
+          const a = document.createElement('a');
+          a.className = 'nl-mp-cat-chip';
+          a.href = resolvePage(`explore.html?category=${encodeURIComponent(c.id)}`);
+          a.textContent = c.name;
+          catEl.appendChild(a);
+        }
+        document.getElementById('mp-categories-sec').hidden = false;
+      }
+
+      const bizEl = document.getElementById('mp-businesses');
+      bizEl.textContent = '';
+      if (businesses.length) {
+        for (const b of businesses) {
+          const card = document.createElement('a');
+          card.className = 'nl-mp-card';
+          card.href = resolvePage(`business.html?id=${encodeURIComponent(b.id)}`);
+          if (b.image_url) {
+            const img = document.createElement('img');
+            img.className = 'nl-mp-thumb';
+            img.src = b.image_url;
+            img.alt = b.name;
+            card.appendChild(img);
+          }
+          const title = document.createElement('strong');
+          title.textContent = b.name;
+          const meta = document.createElement('span');
+          meta.className = 'field-hint';
+          const visibleReviews = (b.reviews || []).filter((r) => !r.is_hidden);
+          const avg = visibleReviews.length
+            ? ` • ★ ${(visibleReviews.reduce((s, r) => s + r.rating, 0) / visibleReviews.length).toFixed(1)}`
+            : '';
+          meta.textContent = `${b.categories?.name || ''} • ${b.locality || ''}${avg}`;
+          const badge = document.createElement('span');
+          const openNow = isOpen(b.business_hours || []);
+          badge.className = `badge ${openNow ? 'badge-approved' : 'badge-rejected'}`;
+          badge.textContent = openNow ? t('explore.open', 'Open') : t('explore.closed', 'Closed');
+          card.append(title, meta, badge);
+          bizEl.appendChild(card);
+        }
+        document.getElementById('mp-businesses-sec').hidden = false;
+      }
+
+      const offerEl = document.getElementById('mp-offers');
+      offerEl.textContent = '';
+      if (offers.length) {
+        for (const o of offers) {
+          const card = document.createElement('a');
+          card.className = 'nl-mp-card';
+          card.href = resolvePage(`business.html?id=${encodeURIComponent(o.businesses?.id || '')}`);
+          const shop = document.createElement('span');
+          shop.className = 'badge badge-approved';
+          shop.textContent = o.businesses?.name || '';
+          const title = document.createElement('strong');
+          title.textContent = o.title;
+          const desc = document.createElement('span');
+          desc.className = 'field-hint';
+          desc.textContent = o.description || `${t('marketplace.validTill', 'Valid till')}: ${o.ends_on}`;
+          card.append(shop, title, desc);
+          offerEl.appendChild(card);
+        }
+        document.getElementById('mp-offers-sec').hidden = false;
+      }
+
+      const prodEl = document.getElementById('mp-products');
+      prodEl.textContent = '';
+      if (products.length) {
+        for (const p of products) {
+          const card = document.createElement('a');
+          card.className = 'nl-mp-card';
+          card.href = resolvePage(`business.html?id=${encodeURIComponent(p.businesses?.id || '')}`);
+          if (p.image_url) {
+            const img = document.createElement('img');
+            img.className = 'nl-mp-thumb';
+            img.src = p.image_url;
+            img.alt = p.name;
+            card.appendChild(img);
+          }
+          const title = document.createElement('strong');
+          title.textContent = p.name;
+          const price = document.createElement('span');
+          price.className = 'nl-mp-price';
+          price.textContent = `₹${Number(p.price).toFixed(2)}`;
+          const shop = document.createElement('span');
+          shop.className = 'field-hint';
+          shop.textContent = `${p.businesses?.name || ''} • ${p.availability === 'out_of_stock' ? t('marketplace.outOfStock', 'Out of stock') : t('marketplace.available', 'Available')}`;
+          card.append(title, price, shop);
+          prodEl.appendChild(card);
+        }
+        document.getElementById('mp-products-sec').hidden = false;
+      }
+    }
+
+    loadMarketplace('');
   </script>
 </body>
 </html>

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n-title="invOps.title">Inventory Operations | NammaLocal</title>
+  <link rel="stylesheet" href="../css/variables.css">
+  <link rel="stylesheet" href="../css/global.css">
+  <link rel="stylesheet" href="../css/owner.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body data-page="inventory-ops">
+  <div id="navbar-root"></div>
+
+  <main class="page-main">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h1 class="card-title" data-i18n="invOps.title">Inventory Operations</h1>
+          <p class="card-subtitle" data-i18n="invOps.subtitle">Batches, expiry tracking, damaged/expired stock, and customer returns.</p>
+        </div>
+        <a href="products.html" class="btn btn-outline btn-sm" data-i18n="shop.products">Products</a>
+      </div>
+
+      <div id="ops-alert" class="alert" role="status" aria-live="polite" hidden></div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div id="val-total" class="stat-value">₹0</div>
+          <div class="stat-label" data-i18n="invOps.valuation">Stock Valuation (Cost)</div>
+        </div>
+        <div class="stat-card">
+          <div id="val-expiring" class="stat-value">0</div>
+          <div class="stat-label" data-i18n="invOps.expiringSoon">Expiring (30d)</div>
+        </div>
+        <div class="stat-card">
+          <div id="val-expired" class="stat-value">0</div>
+          <div class="stat-label" data-i18n="invOps.expired">Expired Batches</div>
+        </div>
+      </div>
+
+      <div class="cards-stack">
+        <!-- Record Stock Loss -->
+        <section class="card">
+          <h2 class="card-title" data-i18n="invOps.lossTitle">Record Damaged / Expired / Lost Stock</h2>
+          <form id="loss-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="loss-product" data-i18n="invOps.productLabel">Product</label>
+                <select id="loss-product" required></select>
+              </div>
+              <div class="field">
+                <label for="loss-type" data-i18n="invOps.lossTypeLabel">Type</label>
+                <select id="loss-type" required>
+                  <option value="damage">Damaged</option>
+                  <option value="expiry">Expired</option>
+                  <option value="adjustment">Lost / Adjustment</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="loss-qty" data-i18n="invOps.qtyLabel">Quantity</label>
+                <input type="number" id="loss-qty" min="0.01" step="0.01" required>
+              </div>
+              <div class="field">
+                <label for="loss-note" data-i18n="invOps.noteLabel">Reason / Note</label>
+                <input type="text" id="loss-note" required>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-danger btn-sm" data-i18n="invOps.recordLossBtn">Record Stock Loss</button>
+          </form>
+        </section>
+
+        <!-- Batches & Expiry -->
+        <section class="card">
+          <h2 class="card-title" data-i18n="invOps.batchTitle">Add Product Batch</h2>
+          <form id="batch-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="batch-product" data-i18n="invOps.productLabel">Product</label>
+                <select id="batch-product" required></select>
+              </div>
+              <div class="field">
+                <label for="batch-num" data-i18n="invOps.batchNumLabel">Batch Number</label>
+                <input type="text" id="batch-num" required>
+              </div>
+              <div class="field">
+                <label for="batch-qty" data-i18n="invOps.qtyLabel">Quantity</label>
+                <input type="number" id="batch-qty" min="0.01" step="0.01" required>
+              </div>
+              <div class="field">
+                <label for="batch-exp" data-i18n="invOps.expiryLabel">Expiry Date</label>
+                <input type="date" id="batch-exp">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm" data-i18n="invOps.addBatchBtn">Add Batch</button>
+          </form>
+          <div id="batch-list" class="cards-stack" style="margin-top: var(--space-4);"></div>
+        </section>
+
+        <!-- Customer Returns -->
+        <section class="card">
+          <h2 class="card-title" data-i18n="invOps.returnTitle">Record Customer Return</h2>
+          <form id="return-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="ret-bill" data-i18n="invOps.billLabel">Completed Bill</label>
+                <select id="ret-bill" required></select>
+              </div>
+              <div class="field">
+                <label for="ret-item" data-i18n="invOps.billItemLabel">Bill Item</label>
+                <select id="ret-item" required></select>
+              </div>
+              <div class="field">
+                <label for="ret-qty" data-i18n="invOps.qtyLabel">Quantity</label>
+                <input type="number" id="ret-qty" min="0.01" step="0.01" required>
+              </div>
+              <div class="field">
+                <label for="ret-reason" data-i18n="invOps.noteLabel">Reason</label>
+                <input type="text" id="ret-reason" required>
+              </div>
+            </div>
+            <label class="hours-closed-toggle" style="margin-bottom: var(--space-3);">
+              <input type="checkbox" id="ret-sellable">
+              <span data-i18n="invOps.sellableLabel">Restock as sellable inventory</span>
+            </label>
+            <br>
+            <button type="submit" class="btn btn-primary btn-sm" data-i18n="invOps.recordReturnBtn">Record Return</button>
+          </form>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initNavbar, setAlert } from '../js/utils/ui.js';
+    import { requireAuth } from '../js/auth/auth.js';
+    import { getOwnerBusiness } from '../js/services/businessService.js';
+    import { supabase } from '../js/config/supabase.js';
+    import {
+      getBusinessInventory,
+      getProductBatches,
+      createProductBatch,
+      recordStockLoss,
+      recordProductReturn,
+    } from '../js/services/inventoryService.js';
+
+    await initNavbar('dashboard');
+    const auth = await requireAuth(['owner']);
+    const alertEl = document.getElementById('ops-alert');
+
+    if (auth?.user) {
+      const { data: biz } = await getOwnerBusiness(auth.user.id);
+      if (biz) {
+        const businessId = biz.id;
+        let bills = [];
+
+        async function loadAll() {
+          const [prodRes, invRes, batchRes, billRes] = await Promise.all([
+            supabase.from('products').select('id, name, price').eq('business_id', businessId).eq('is_active', true).order('name'),
+            getBusinessInventory(businessId),
+            getProductBatches(businessId),
+            supabase.from('bills').select('id, bill_number, bill_items(id, item_name, quantity)').eq('business_id', businessId).eq('status', 'completed').order('created_at', { ascending: false }).limit(30),
+          ]);
+
+          const products = prodRes.data || [];
+          bills = billRes.data || [];
+
+          for (const selId of ['loss-product', 'batch-product']) {
+            const sel = document.getElementById(selId);
+            sel.textContent = '';
+            for (const p of products) {
+              const o = document.createElement('option');
+              o.value = p.id;
+              o.textContent = p.name;
+              sel.appendChild(o);
+            }
+          }
+
+          const billSel = document.getElementById('ret-bill');
+          billSel.textContent = '';
+          for (const b of bills) {
+            const o = document.createElement('option');
+            o.value = b.id;
+            o.textContent = b.bill_number;
+            billSel.appendChild(o);
+          }
+          syncBillItems();
+
+          // Valuation & Expiry stats
+          let valuation = 0;
+          for (const inv of invRes.list) {
+            if (inv.track_inventory && inv.cost_price !== null) {
+              valuation += Number(inv.stock_quantity || 0) * Number(inv.cost_price || 0);
+            }
+          }
+          document.getElementById('val-total').textContent = `₹${valuation.toFixed(2)}`;
+
+          const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+          const in30 = new Date(Date.now() + 30 * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+          let expiring = 0;
+          let expired = 0;
+          const batchList = document.getElementById('batch-list');
+          batchList.textContent = '';
+          for (const b of batchRes.data) {
+            if (b.expiry_date && b.remaining_quantity > 0) {
+              if (b.expiry_date < today) expired += 1;
+              else if (b.expiry_date <= in30) expiring += 1;
+            }
+            const item = document.createElement('div');
+            item.className = 'detail-item';
+            item.append(
+              elText('strong', `${b.products?.name || ''} — Batch ${b.batch_number} (Rem: ${b.remaining_quantity})`),
+              elText('span', b.expiry_date ? `Expiry: ${b.expiry_date}` : 'No expiry', 'field-hint')
+            );
+            batchList.appendChild(item);
+          }
+          document.getElementById('val-expiring').textContent = String(expiring);
+          document.getElementById('val-expired').textContent = String(expired);
+        }
+
+        function elText(tag, text, cls) {
+          const e = document.createElement(tag);
+          e.textContent = text;
+          if (cls) e.className = cls;
+          return e;
+        }
+
+        function syncBillItems() {
+          const bill = bills.find((b) => b.id === document.getElementById('ret-bill').value);
+          const itemSel = document.getElementById('ret-item');
+          itemSel.textContent = '';
+          for (const it of bill?.bill_items || []) {
+            const o = document.createElement('option');
+            o.value = it.id;
+            o.textContent = `${it.item_name} (Sold: ${it.quantity})`;
+            itemSel.appendChild(o);
+          }
+        }
+
+        document.getElementById('ret-bill').addEventListener('change', syncBillItems);
+
+        document.getElementById('loss-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const { error } = await recordStockLoss({
+            businessId,
+            productId: document.getElementById('loss-product').value,
+            lossType: document.getElementById('loss-type').value,
+            quantity: document.getElementById('loss-qty').value,
+            note: document.getElementById('loss-note').value,
+          });
+          if (error) setAlert(alertEl, error.message, 'error');
+          else {
+            setAlert(alertEl, 'Stock loss recorded.', 'success');
+            e.target.reset();
+            await loadAll();
+          }
+        });
+
+        document.getElementById('batch-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const { error } = await createProductBatch({
+            businessId,
+            productId: document.getElementById('batch-product').value,
+            batchNumber: document.getElementById('batch-num').value,
+            quantity: document.getElementById('batch-qty').value,
+            purchaseDate: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
+            expiryDate: document.getElementById('batch-exp').value || null,
+          });
+          if (error) setAlert(alertEl, error.message, 'error');
+          else {
+            setAlert(alertEl, 'Batch added.', 'success');
+            e.target.reset();
+            await loadAll();
+          }
+        });
+
+        document.getElementById('return-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const { error } = await recordProductReturn({
+            billId: document.getElementById('ret-bill').value,
+            billItemId: document.getElementById('ret-item').value,
+            quantity: document.getElementById('ret-qty').value,
+            reason: document.getElementById('ret-reason').value,
+            isSellable: document.getElementById('ret-sellable').checked,
+          });
+          if (error) setAlert(alertEl, error.message, 'error');
+          else {
+            setAlert(alertEl, 'Customer return recorded.', 'success');
+            e.target.reset();
+            await loadAll();
+          }
+        });
+
+        await loadAll();
+      }
+    }
+  </script>
+</body>
+</html>

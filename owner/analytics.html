@@ -128,6 +128,15 @@
       <div id="analytics-ai-empty" class="card-subtitle" data-i18n="analyticsAi.empty" hidden>Not enough analytics data yet. Record bills or expenses to see AI insights.</div>
       <div id="analytics-ai-body" class="nl-ai-markdown" hidden></div>
     </section>
+
+    <section id="analytics-export-panel" class="card" style="margin-top: var(--space-4);" hidden>
+      <h2 class="card-title" style="margin-bottom: var(--space-2);">Export Reports (CSV)</h2>
+      <div class="actions-row">
+        <button id="exp-sales-csv" type="button" class="btn btn-outline btn-sm">Sales CSV</button>
+        <button id="exp-inv-csv" type="button" class="btn btn-outline btn-sm">Inventory CSV</button>
+        <button id="exp-po-csv" type="button" class="btn btn-outline btn-sm">Purchases CSV</button>
+      </div>
+    </section>
   </div>
   </main>
 
@@ -523,6 +532,8 @@
   import { t } from '../js/utils/i18n.js';
   import { renderMarkdown } from '../js/utils/markdown.js';
   import { fetchAnalyticsInsights } from '../js/services/insightsService.js';
+  import { supabase } from '../js/config/supabase.js';
+  import { getOwnerBusiness } from '../js/services/businessService.js';
 
   const auth = await getCurrentAuth();
   if (auth?.session?.access_token && auth?.profile?.role === 'owner') {
@@ -557,6 +568,34 @@
         bodyEl.hidden = false;
       }
     });
+
+    const exportPanel = document.getElementById('analytics-export-panel');
+    const { data: biz } = await getOwnerBusiness(auth.user.id);
+    if (biz) {
+      exportPanel.hidden = false;
+      const downloadCsv = (filename, headers, rows) => {
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const csv = [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.click();
+      };
+
+      document.getElementById('exp-sales-csv').onclick = async () => {
+        const { data } = await supabase.from('bills').select('bill_number, total_amount, payment_type, status, created_at').eq('business_id', biz.id).order('created_at', { ascending: false }).limit(500);
+        downloadCsv('sales-report.csv', ['Bill #', 'Total (INR)', 'Payment', 'Status', 'Date'], (data || []).map((b) => [b.bill_number, b.total_amount, b.payment_type, b.status, b.created_at]));
+      };
+      document.getElementById('exp-inv-csv').onclick = async () => {
+        const { data } = await supabase.from('product_inventory').select('stock_quantity, low_stock_threshold, cost_price, products(name, price, availability)').eq('business_id', biz.id);
+        downloadCsv('inventory-report.csv', ['Product', 'Selling Price', 'Cost Price', 'Stock', 'Threshold', 'Availability'], (data || []).map((i) => [i.products?.name, i.products?.price, i.cost_price, i.stock_quantity, i.low_stock_threshold, i.products?.availability]));
+      };
+      document.getElementById('exp-po-csv').onclick = async () => {
+        const { data } = await supabase.from('purchases').select('purchase_number, purchase_date, total_amount, amount_paid, status, suppliers(name)').eq('business_id', biz.id).order('purchase_date', { ascending: false });
+        downloadCsv('purchases-report.csv', ['PO #', 'Supplier', 'Date', 'Total (INR)', 'Paid (INR)', 'Status'], (data || []).map((p) => [p.purchase_number, p.suppliers?.name, p.purchase_date, p.total_amount, p.amount_paid, p.status]));
+      };
+    }
   }
 </script>
 </body>

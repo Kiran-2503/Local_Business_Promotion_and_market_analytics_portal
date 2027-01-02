@@ -42,3 +42,48 @@ export function whatsappLink(number = '') {
   const digits = String(number).replace(/\D/g, '');
   return `https://wa.me/${digits.length === 10 ? '91' : ''}${digits}`;
 }
+
+export async function getMarketplaceData(locality = '') {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const loc = String(locality || '').trim();
+
+  let bizQuery = supabase
+    .from('businesses')
+    .select('id, name, locality, image_url, categories(id, name), business_hours(*), reviews(rating, is_hidden)')
+    .eq('status', 'approved')
+    .order('created_at', { ascending: false })
+    .limit(12);
+
+  if (loc) {
+    bizQuery = bizQuery.ilike('locality', `%${loc}%`);
+  }
+
+  const [catRes, bizRes, prodRes, offerRes] = await Promise.all([
+    supabase.from('categories').select('id, name').eq('is_active', true).order('name', { ascending: true }),
+    bizQuery,
+    supabase
+      .from('products')
+      .select('id, name, price, image_url, availability, created_at, businesses!inner(id, name, locality, status)')
+      .eq('is_active', true)
+      .eq('businesses.status', 'approved')
+      .order('created_at', { ascending: false })
+      .limit(12),
+    supabase
+      .from('offers')
+      .select('id, title, description, starts_on, ends_on, businesses!inner(id, name, locality, status)')
+      .eq('businesses.status', 'approved')
+      .lte('starts_on', today)
+      .gte('ends_on', today)
+      .order('ends_on', { ascending: true })
+      .limit(8),
+  ]);
+
+  const error = catRes.error || bizRes.error || prodRes.error || offerRes.error || null;
+  return {
+    categories: catRes.data || [],
+    businesses: bizRes.data || [],
+    products: prodRes.data || [],
+    offers: offerRes.data || [],
+    error,
+  };
+}

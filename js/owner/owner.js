@@ -5,6 +5,13 @@ import { requireAuth } from '../auth/auth.js';
 import { getOwnerBusiness } from '../services/businessService.js';
 import { el, whatsappLink } from '../services/discoverService.js';
 import {
+  getBusinessInventory,
+  getInventoryStatus,
+  upsertInventorySettings,
+  adjustInventory,
+  getProductMovements,
+} from '../services/inventoryService.js';
+import {
   IMAGE_MIME_TYPES,
   RECEIPT_MIME_TYPES,
   validateFile,
@@ -97,6 +104,7 @@ const customers = () => run(mine('credit_customers', '*, credit_entries(*, bills
 const views = {
   async products() {
     const items = await run(mine('products'));
+    let { map: invMap } = await getBusinessInventory(shop.id);
     const categories = [...new Set(items.map((p) => p.category).filter(Boolean))].sort();
 
     // Controls bar
@@ -261,14 +269,31 @@ const views = {
         const badges = el('div', null, 'actions-row');
         badges.style.marginTop = '0';
         if (p.category) badges.append(el('span', p.category, 'badge'));
-        const availKey = p.availability === 'out_of_stock' ? 'outOfStock' : 'available';
-        const availBadge = el('span', L(availKey), `badge ${p.availability === 'out_of_stock' ? 'badge-rejected' : 'badge-approved'}`);
-        badges.append(availBadge);
+
+        const inv = invMap.get(p.id);
+        const invStatus = getInventoryStatus(inv, p.availability);
+        if (inv?.track_inventory) {
+          const stClass = invStatus === 'out_of_stock' ? 'badge-rejected' : invStatus === 'low_stock' ? 'badge-pending' : 'badge-approved';
+          const stLabel = invStatus === 'out_of_stock' ? L('outOfStock') : invStatus === 'low_stock' ? t('inventory.lowStock', 'Low Stock') : t('inventory.inStock', 'In Stock');
+          badges.append(el('span', `${stLabel} (${inv.stock_quantity})`, `badge ${stClass}`));
+        } else {
+          const availKey = p.availability === 'out_of_stock' ? 'outOfStock' : 'available';
+          badges.append(el('span', L(availKey), `badge ${p.availability === 'out_of_stock' ? 'badge-rejected' : 'badge-approved'}`));
+          badges.append(el('span', t('inventory.notTracked', 'Not Tracked'), 'badge'));
+        }
         if (!p.is_active) badges.append(el('span', L('inactive'), 'badge badge-pending'));
+
+        const invMeta = inv?.track_inventory
+          ? el('p', `${t('inventory.threshold', 'Low-stock')}: ${inv.low_stock_threshold}${inv.cost_price !== null ? ` • ${t('inventory.costPrice', 'Cost')}: ${money(inv.cost_price)}` : ''}`, 'field-hint')
+          : null;
 
         const actions = el('div', null, 'actions-row');
         actions.style.marginTop = 'auto';
+        const invBtn = el('button', t('inventory.manageBtn', 'Inventory'), 'btn btn-outline btn-sm');
+        invBtn.type = 'button';
+        invBtn.onclick = () => openInventoryModal(p);
         actions.append(
+          invBtn,
           button('edit', async () => {
             editingProd = p;
             eName.input.value = p.name;
@@ -298,7 +323,9 @@ const views = {
           })
         );
 
-        card.append(thumb, title, price, badges, actions);
+        card.append(thumb, title, price, badges);
+        if (invMeta) card.append(invMeta);
+        card.append(actions);
         return card;
       }));
       if (window.lucide) window.lucide.createIcons();
@@ -314,6 +341,7 @@ const views = {
 
   async billing() {
     const items = (await run(mine('products'))).filter((p) => p.is_active);
+    let { map: invMap } = await getBusinessInventory(shop.id);
     const people = await customers();
     const categories = [...new Set(items.map((p) => p.category).filter(Boolean))].sort();
     const qtyMap = new Map();
@@ -374,9 +402,18 @@ const views = {
       catalogGrid.replaceChildren(...visible.map((p) => {
         const card = el('article', null, 'nl-product-card');
         const qty = qtyMap.get(p.id) || 0;
+        const inv = invMap.get(p.id);
+        const isTracked = Boolean(inv?.track_inventory);
+        const maxStock = isTracked ? Number(inv.stock_quantity || 0) : Infinity;
+        const outOfStock = isTracked && maxStock <= 0;
         const ctrlWrap = el('div');
 
-        if (qty === 0) {
+        if (outOfStock) {
+          const oosBtn = el('button', L('outOfStock'), 'btn btn-outline btn-sm btn-block');
+          oosBtn.type = 'button';
+          oosBtn.disabled = true;
+          ctrlWrap.append(oosBtn);
+        } else if (qty === 0) {
           const addBtn = el('button', `+ ${L('add')}`, 'btn btn-primary btn-sm btn-block');
           addBtn.type = 'button';
           addBtn.onclick = () => { qtyMap.set(p.id, 1); renderCatalog(); updateTotals(); };
@@ -394,7 +431,9 @@ const views = {
           const count = el('span', String(qty));
           const plus = el('button', '+');
           plus.type = 'button';
+          plus.disabled = isTracked && qty >= maxStock;
           plus.onclick = () => {
+            if (isTracked && (qtyMap.get(p.id) || 0) >= maxStock) return;
             qtyMap.set(p.id, (qtyMap.get(p.id) || 0) + 1);
             renderCatalog();
             updateTotals();
@@ -403,12 +442,17 @@ const views = {
           ctrlWrap.append(stepper);
         }
 
+        const stockHint = isTracked
+          ? el('span', `${t('inventory.stockLabel', 'Stock')}: ${maxStock}`, `field-hint${outOfStock ? ' nl-text-danger' : ''}`)
+          : null;
+
         card.append(
           productThumb(p.image_url, p.name),
           el('h3', p.name),
-          el('div', money(p.price), 'nl-product-price'),
-          ctrlWrap
+          el('div', money(p.price), 'nl-product-price')
         );
+        if (stockHint) card.append(stockHint);
+        card.append(ctrlWrap);
         return card;
       }));
       if (window.lucide) window.lucide.createIcons();

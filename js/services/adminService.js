@@ -179,3 +179,28 @@ export async function setReviewHidden(reviewId, isHidden) {
 
   return { data, error };
 }
+
+export async function getAdminInventoryOverview() {
+  const { data, error } = await supabase
+    .from('products')
+    .select('id, business_id, availability, is_active, businesses(name, status)')
+    .eq('is_active', true);
+
+  if (error) return { overview: [], error };
+
+  const byBiz = new Map();
+  for (const p of data || []) {
+    const bName = p.businesses?.name || 'Business';
+    const cur = byBiz.get(p.business_id) || {
+      business_id: p.business_id,
+      business_name: bName,
+      active_products: 0,
+      out_of_stock_products: 0,
+    };
+    cur.active_products += 1;
+    if (p.availability === 'out_of_stock') cur.out_of_stock_products += 1;
+    byBiz.set(p.business_id, cur);
+  }
+
+  return { overview: Array.from(byBiz.values()), error: null };
+}

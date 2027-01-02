@@ -239,6 +239,36 @@ const OWNER_DECLARATIONS = [
       },
     },
   },
+  {
+    name: 'get_inventory_valuation_and_reorder',
+    description: 'Get total inventory valuation (cost basis), low-stock/out-of-stock products, and reorder suggestions based on recent sales velocity.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        days: { type: Type.NUMBER, description: 'Sales lookback days for demand estimate (default 30)' },
+      },
+    },
+  },
+  {
+    name: 'get_supplier_purchase_intelligence',
+    description: 'Get supplier-wise purchase totals, amounts paid, outstanding balances, and purchase counts.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        days: { type: Type.NUMBER, description: 'Lookback days (default 30, max 90)' },
+      },
+    },
+  },
+  {
+    name: 'get_expiry_and_loss_intelligence',
+    description: 'Get expiring-soon (30 days) and expired product batches, plus damaged/expired stock losses.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        days: { type: Type.NUMBER, description: 'Loss lookback days (default 30)' },
+      },
+    },
+  },
 ];
 
 const ADMIN_DECLARATIONS = [
@@ -504,14 +534,36 @@ export async function executeTool(tool, args = {}, ctx) {
     }
 
     if (tool === 'get_low_stock_products') {
-      const { data, error } = await supabase
-        .from('products')
-        .select('id, name, category, price, availability')
-        .eq('business_id', businessId)
-        .eq('is_active', true)
-        .neq('availability', 'available');
-      if (error) return { error: error.message };
-      return { out_of_stock_products: data || [] };
+      const [prodRes, invRes] = await Promise.all([
+        supabase
+          .from('products')
+          .select('id, name, category, price, availability')
+          .eq('business_id', businessId)
+          .eq('is_active', true),
+        supabase
+          .from('product_inventory')
+          .select('product_id, track_inventory, stock_quantity, low_stock_threshold')
+          .eq('business_id', businessId)
+          .eq('track_inventory', true),
+      ]);
+      if (prodRes.error) return { error: prodRes.error.message };
+
+      const invMap = new Map((invRes.data || []).map((r) => [r.product_id, r]));
+      const lowStock = [];
+      const outOfStock = [];
+
+      for (const p of prodRes.data || []) {
+        const inv = invMap.get(p.id);
+        if (inv) {
+          const qty = Number(inv.stock_quantity || 0);
+          const thr = Number(inv.low_stock_threshold ?? 5);
+          if (qty <= 0) outOfStock.push({ ...p, stock_quantity: qty });
+          else if (qty <= thr) lowStock.push({ ...p, stock_quantity: qty, low_stock_threshold: thr });
+        } else if (p.availability !== 'available') {
+          outOfStock.push(p);
+        }
+      }
+      return { low_stock_products: lowStock, out_of_stock_products: outOfStock };
     }
 
     if (tool === 'get_popular_products') {
@@ -1042,6 +1094,148 @@ export async function executeTool(tool, args = {}, ctx) {
       .single();
     if (error) return { error: error.message };
     return { updated: data };
+  }
+
+  if (tool === 'get_inventory_valuation_and_reorder') {
+    const days = Math.min(Math.max(Number(args.days) || 30, 1), 90);
+    const fromDate = istDateDaysAgo(days - 1);
+    const [invRes, itemsRes] = await Promise.all([
+      supabase
+        .from('product_inventory')
+        .select('product_id, track_inventory, stock_quantity, low_stock_threshold, cost_price, products(name, price)')
+        .eq('business_id', businessId)
+        .eq('track_inventory', true),
+      supabase
+        .from('bill_items')
+        .select('product_id, quantity, bills!inner(business_id, status, created_at)')
+        .eq('bills.business_id', businessId)
+        .eq('bills.status', 'completed')
+        .gte('bills.created_at', `${fromDate}T00:00:00+05:30`),
+    ]);
+    if (invRes.error) return { error: invRes.error.message };
+
+    const soldMap = new Map();
+    for (const it of itemsRes.data || []) {
+      if (!it.product_id) continue;
+      soldMap.set(it.product_id, (soldMap.get(it.product_id) || 0) + Number(it.quantity || 0));
+    }
+
+    let totalValuation = 0;
+    let missingCostCount = 0;
+    const reorderList = [];
+    for (const r of invRes.data || []) {
+      const qty = Number(r.stock_quantity || 0);
+      const thr = Number(r.low_stock_threshold ?? 5);
+      if (r.cost_price !== null && r.cost_price !== undefined) {
+        totalValuation += qty * Number(r.cost_price);
+      } else {
+        missingCostCount += 1;
+      }
+      if (qty <= thr) {
+        const sold = soldMap.get(r.product_id) || 0;
+        const dailyAvg = sold / days;
+        const suggested = Math.max(Math.ceil(thr * 2 - qty), Math.ceil(dailyAvg * 14));
+        reorderList.push({
+          name: r.products?.name || 'Product',
+          current_stock: qty,
+          low_stock_threshold: thr,
+          sold_last_n_days: sold,
+          suggested_reorder_qty: Math.max(1, suggested),
+        });
+      }
+    }
+
+    return {
+      lookback_days: days,
+      tracked_products: (invRes.data || []).length,
+      total_stock_valuation: Number(totalValuation.toFixed(2)),
+      products_missing_cost_price: missingCostCount,
+      reorder_recommendations: reorderList.slice(0, 15),
+      assumption: `Suggested reorder quantity targets 14 days of demand at ${days}-day average velocity or 2x low-stock threshold.`,
+    };
+  }
+
+  if (tool === 'get_supplier_purchase_intelligence') {
+    const days = Math.min(Math.max(Number(args.days) || 30, 1), 90);
+    const fromDate = istDateDaysAgo(days - 1);
+    const { data, error } = await supabase
+      .from('purchases')
+      .select('id, supplier_id, total_amount, amount_paid, status, purchase_date, suppliers(name)')
+      .eq('business_id', businessId)
+      .neq('status', 'cancelled')
+      .gte('purchase_date', fromDate);
+    if (error) return { error: error.message };
+
+    const bySup = new Map();
+    let totalPurchases = 0;
+    let totalPaid = 0;
+    for (const p of data || []) {
+      const tot = Number(p.total_amount || 0);
+      const paid = Number(p.amount_paid || 0);
+      totalPurchases += tot;
+      totalPaid += paid;
+      const cur = bySup.get(p.supplier_id) || {
+        supplier_name: p.suppliers?.name || 'Supplier',
+        purchase_count: 0,
+        total_amount: 0,
+        amount_paid: 0,
+        outstanding: 0,
+      };
+      cur.purchase_count += 1;
+      cur.total_amount += tot;
+      cur.amount_paid += paid;
+      cur.outstanding = Number((cur.total_amount - cur.amount_paid).toFixed(2));
+      bySup.set(p.supplier_id, cur);
+    }
+
+    return {
+      days,
+      total_purchase_value: Number(totalPurchases.toFixed(2)),
+      total_paid: Number(totalPaid.toFixed(2)),
+      total_outstanding: Number(Math.max(0, totalPurchases - totalPaid).toFixed(2)),
+      suppliers: Array.from(bySup.values()).sort((a, b) => b.outstanding - a.outstanding),
+    };
+  }
+
+  if (tool === 'get_expiry_and_loss_intelligence') {
+    const days = Math.min(Math.max(Number(args.days) || 30, 1), 90);
+    const fromDate = istDateDaysAgo(days - 1);
+    const today = istToday();
+    const in30 = new Date(Date.now() + 30 * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+    const [batchRes, lossRes] = await Promise.all([
+      supabase
+        .from('product_batches')
+        .select('batch_number, remaining_quantity, expiry_date, products(name)')
+        .eq('business_id', businessId)
+        .gt('remaining_quantity', 0)
+        .not('expiry_date', 'is', null)
+        .lte('expiry_date', in30)
+        .order('expiry_date', { ascending: true }),
+      supabase
+        .from('inventory_movements')
+        .select('movement_type, quantity_delta, note, created_at, products(name)')
+        .eq('business_id', businessId)
+        .in('movement_type', ['damage', 'expiry'])
+        .gte('created_at', `${fromDate}T00:00:00+05:30`)
+        .order('created_at', { ascending: false })
+        .limit(20),
+    ]);
+    if (batchRes.error) return { error: batchRes.error.message };
+
+    const expired = [];
+    const expiringSoon = [];
+    for (const b of batchRes.data || []) {
+      const item = { product: b.products?.name || '', batch: b.batch_number, remaining: b.remaining_quantity, expiry_date: b.expiry_date };
+      if (b.expiry_date < today) expired.push(item);
+      else expiringSoon.push(item);
+    }
+
+    return {
+      expired_batches: expired,
+      expiring_within_30_days: expiringSoon,
+      recent_losses: lossRes.data || [],
+    };
   }
 
   return { error: 'Unhandled tool.' };

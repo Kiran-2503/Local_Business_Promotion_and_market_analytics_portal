@@ -154,6 +154,41 @@ async function buildOwnerInsights(ctx, lang, today) {
     });
   }
 
+  const expiryLoss = await executeTool('get_expiry_and_loss_intelligence', { days: 30 }, ctx);
+  const expCount = (expiryLoss.expired_batches || []).length + (expiryLoss.expiring_within_30_days || []).length;
+  if (!expiryLoss.error && expCount > 0) {
+    insights.push({
+      user_id: ctx.userId,
+      business_id: ctx.businessId,
+      role: 'owner',
+      category: 'stock_alert',
+      severity: (expiryLoss.expired_batches || []).length > 0 ? 'critical' : 'warning',
+      title: lang === 'kn' ? 'ಅವಧಿ ಮೀರುವ ಬ್ಯಾಚ್ ಎಚ್ಚರಿಕೆ' : 'Expiring / Expired Stock',
+      summary: lang === 'kn'
+        ? `${expCount} ಬ್ಯಾಚ್‌ಗಳು ಅವಧಿ ಮೀರಿವೆ ಅಥವಾ 30 ದಿನಗಳಲ್ಲಿ ಮೀರಲಿವೆ.`
+        : `${expCount} product batch(es) are expired or expiring within 30 days.`,
+      action_url: 'owner/inventory-ops.html',
+      dedupe_key: `expiry_alert:${today}`,
+    });
+  }
+
+  const supIntel = await executeTool('get_supplier_purchase_intelligence', { days: 90 }, ctx);
+  if (!supIntel.error && (supIntel.total_outstanding || 0) > 0) {
+    insights.push({
+      user_id: ctx.userId,
+      business_id: ctx.businessId,
+      role: 'owner',
+      category: 'expense_alert',
+      severity: 'info',
+      title: lang === 'kn' ? 'ಪೂರೈಕೆದಾರರ ಬಾಕಿ ಪಾವತಿ' : 'Supplier Balance Due',
+      summary: lang === 'kn'
+        ? `ಪೂರೈಕೆದಾರರಿಗೆ ಒಟ್ಟು ₹${supIntel.total_outstanding} ಪಾವತಿ ಬಾಕಿ ಇದೆ.`
+        : `₹${supIntel.total_outstanding} is outstanding across recent supplier purchases.`,
+      action_url: 'owner/purchases.html',
+      dedupe_key: `supplier_due:${today}`,
+    });
+  }
+
   return insights;
 }
 

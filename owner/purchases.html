@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n-title="purchases.title">Suppliers &amp; Purchases | NammaLocal</title>
+  <link rel="stylesheet" href="../css/variables.css">
+  <link rel="stylesheet" href="../css/global.css">
+  <link rel="stylesheet" href="../css/owner.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body data-page="purchases">
+  <div id="navbar-root"></div>
+
+  <main class="page-main">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h1 class="card-title" data-i18n="purchases.title">Suppliers &amp; Purchases</h1>
+          <p class="card-subtitle" data-i18n="purchases.subtitle">Manage suppliers, stock purchases, and supplier payments.</p>
+        </div>
+        <a href="dashboard.html" class="btn btn-outline btn-sm" data-i18n="business.backToDashboard">Back to Dashboard</a>
+      </div>
+
+      <div id="po-alert" class="alert" role="status" aria-live="polite" hidden></div>
+
+      <div class="filter-bar" role="tablist">
+        <button type="button" class="filter-btn" data-tab="purchases" aria-pressed="true" data-i18n="purchases.tabPurchases">Purchases</button>
+        <button type="button" class="filter-btn" data-tab="suppliers" aria-pressed="false" data-i18n="purchases.tabSuppliers">Suppliers</button>
+        <button type="button" class="filter-btn" data-tab="payments" aria-pressed="false" data-i18n="purchases.tabPayments">Payments</button>
+      </div>
+
+      <!-- Purchases Tab -->
+      <section id="tab-purchases" class="cards-stack">
+        <div class="card">
+          <h2 class="card-title" data-i18n="purchases.newPurchase">New Purchase</h2>
+          <form id="po-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="po-supplier" data-i18n="purchases.supplierLabel">Supplier</label>
+                <select id="po-supplier" required></select>
+              </div>
+              <div class="field">
+                <label for="po-date" data-i18n="purchases.dateLabel">Purchase Date</label>
+                <input type="date" id="po-date" required>
+              </div>
+              <div class="field">
+                <label for="po-invoice" data-i18n="purchases.invoiceLabel">Invoice / Ref #</label>
+                <input type="text" id="po-invoice">
+              </div>
+              <div class="field">
+                <label for="po-charges" data-i18n="purchases.chargesLabel">Additional Charges (₹)</label>
+                <input type="number" id="po-charges" min="0" step="0.01" value="0">
+              </div>
+            </div>
+
+            <div class="field">
+              <label data-i18n="purchases.itemsLabel">Purchase Items</label>
+              <div id="po-items-list" class="cards-stack"></div>
+              <button id="po-add-item" type="button" class="btn btn-outline btn-sm" style="margin-top:0.5rem;" data-i18n="purchases.addItem">+ Add Product</button>
+            </div>
+
+            <div class="field">
+              <label for="po-notes" data-i18n="purchases.notesLabel">Notes</label>
+              <input type="text" id="po-notes">
+            </div>
+
+            <div class="actions-row">
+              <button type="submit" data-receive="true" class="btn btn-primary btn-sm" data-i18n="purchases.receiveNow">Save &amp; Receive Stock</button>
+              <button type="submit" data-receive="false" class="btn btn-outline btn-sm" data-i18n="purchases.saveDraft">Save as Draft</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="po-list" class="cards-stack"></div>
+      </section>
+
+      <!-- Suppliers Tab -->
+      <section id="tab-suppliers" class="cards-stack" hidden>
+        <div class="card">
+          <h2 class="card-title" data-i18n="purchases.addSupplier">Add / Edit Supplier</h2>
+          <form id="sup-form" novalidate>
+            <input type="hidden" id="sup-id">
+            <div class="form-grid">
+              <div class="field">
+                <label for="sup-name" data-i18n="purchases.supplierName">Supplier Name</label>
+                <input type="text" id="sup-name" required>
+              </div>
+              <div class="field">
+                <label for="sup-contact" data-i18n="purchases.contactPerson">Contact Person</label>
+                <input type="text" id="sup-contact">
+              </div>
+              <div class="field">
+                <label for="sup-phone" data-i18n="business.phoneLabel">Phone</label>
+                <input type="tel" id="sup-phone">
+              </div>
+              <div class="field">
+                <label for="sup-email" data-i18n="auth.emailLabel">Email</label>
+                <input type="email" id="sup-email">
+              </div>
+            </div>
+            <div class="field">
+              <label for="sup-address" data-i18n="business.addressLabel">Address</label>
+              <input type="text" id="sup-address">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm" data-i18n="purchases.saveSupplier">Save Supplier</button>
+          </form>
+        </div>
+        <div id="sup-list" class="cards-stack"></div>
+      </section>
+
+      <!-- Payments Tab -->
+      <section id="tab-payments" class="cards-stack" hidden>
+        <div id="pay-list" class="cards-stack"></div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initNavbar, setAlert } from '../js/utils/ui.js';
+    import { t } from '../js/utils/i18n.js';
+    import { requireAuth } from '../js/auth/auth.js';
+    import { getOwnerBusiness } from '../js/services/businessService.js';
+    import { supabase } from '../js/config/supabase.js';
+    import {
+      getSuppliers,
+      saveSupplier,
+      getPurchases,
+      getSupplierPayments,
+      createPurchase,
+      receivePurchase,
+      cancelPurchase,
+      recordSupplierPayment,
+    } from '../js/services/purchaseService.js';
+
+    await initNavbar('dashboard');
+    const auth = await requireAuth(['owner']);
+    const alertEl = document.getElementById('po-alert');
+
+    if (auth?.user) {
+      const { data: biz } = await getOwnerBusiness(auth.user.id);
+      if (!biz) {
+        setAlert(alertEl, 'Please register your business first.', 'error');
+      } else {
+        const businessId = biz.id;
+        let suppliers = [];
+        let products = [];
+        let purchases = [];
+        let payments = [];
+
+        document.getElementById('po-date').value = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+        // Tabs
+        document.querySelectorAll('[data-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tab = btn.dataset.tab;
+            document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+            document.getElementById('tab-purchases').hidden = tab !== 'purchases';
+            document.getElementById('tab-suppliers').hidden = tab !== 'suppliers';
+            document.getElementById('tab-payments').hidden = tab !== 'payments';
+          });
+        });
+
+        async function loadAll() {
+          const [supRes, prodRes, poRes, payRes] = await Promise.all([
+            getSuppliers(businessId),
+            supabase.from('products').select('id, name, price').eq('business_id', businessId).eq('is_active', true).order('name'),
+            getPurchases(businessId),
+            getSupplierPayments(businessId),
+          ]);
+          suppliers = supRes.data;
+          products = prodRes.data || [];
+          purchases = poRes.data;
+          payments = payRes.data;
+
+          const sel = document.getElementById('po-supplier');
+          sel.textContent = '';
+          for (const s of suppliers.filter((x) => x.is_active)) {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = s.name;
+            sel.appendChild(opt);
+          }
+
+          if (!document.getElementById('po-items-list').childElementCount) {
+            addPoItemRow();
+          }
+          renderPurchases();
+          renderSuppliers();
+          renderPayments();
+        }
+
+        function addPoItemRow() {
+          const row = document.createElement('div');
+          row.className = 'form-grid';
+          row.style.alignItems = 'end';
+
+          const prodSel = document.createElement('select');
+          prodSel.required = true;
+          for (const p of products) {
+            const o = document.createElement('option');
+            o.value = p.id;
+            o.textContent = p.name;
+            prodSel.appendChild(o);
+          }
+
+          const qtyIn = document.createElement('input');
+          qtyIn.type = 'number';
+          qtyIn.min = '0.01';
+          qtyIn.step = '0.01';
+          qtyIn.placeholder = 'Qty';
+          qtyIn.value = '1';
+          qtyIn.required = true;
+
+          const costIn = document.createElement('input');
+          costIn.type = 'number';
+          costIn.min = '0';
+          costIn.step = '0.01';
+          costIn.placeholder = 'Unit Cost (₹)';
+          costIn.required = true;
+
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.className = 'btn btn-outline btn-sm';
+          rmBtn.textContent = '×';
+          rmBtn.onclick = () => row.remove();
+
+          row.append(prodSel, qtyIn, costIn, rmBtn);
+          document.getElementById('po-items-list').appendChild(row);
+        }
+
+        document.getElementById('po-add-item').addEventListener('click', addPoItemRow);
+
+        let receiveNowFlag = true;
+        document.querySelectorAll('#po-form button[type="submit"]').forEach((b) => {
+          b.addEventListener('click', () => { receiveNowFlag = b.dataset.receive === 'true'; });
+        });
+
+        document.getElementById('po-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          setAlert(alertEl, '');
+          const rows = Array.from(document.getElementById('po-items-list').children);
+          const items = rows.map((r) => {
+            const [sel, qty, cost] = r.querySelectorAll('select, input');
+            return { product_id: sel.value, quantity: Number(qty.value), unit_cost: Number(cost.value), discount: 0 };
+          }).filter((i) => i.product_id && i.quantity > 0);
+
+          if (!items.length) {
+            setAlert(alertEl, 'Add at least one valid product.', 'error');
+            return;
+          }
+
+          const { error } = await createPurchase({
+            businessId,
+            supplierId: document.getElementById('po-supplier').value,
+            purchaseDate: document.getElementById('po-date').value,
+            invoiceNumber: document.getElementById('po-invoice').value,
+            additionalCharges: document.getElementById('po-charges').value,
+            notes: document.getElementById('po-notes').value,
+            items,
+            receiveNow: receiveNowFlag,
+          });
+          if (error) {
+            setAlert(alertEl, error.message, 'error');
+            return;
+          }
+          setAlert(alertEl, t('purchases.savedSuccess', 'Purchase saved.'), 'success');
+          document.getElementById('po-form').reset();
+          document.getElementById('po-items-list').textContent = '';
+          await loadAll();
+        });
+
+        document.getElementById('sup-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          setAlert(alertEl, '');
+          const id = document.getElementById('sup-id').value || null;
+          const { error } = await saveSupplier({
+            id,
+            businessId,
+            payload: {
+              name: document.getElementById('sup-name').value.trim(),
+              contact_person: document.getElementById('sup-contact').value.trim() || null,
+              phone: document.getElementById('sup-phone').value.trim() || null,
+              email: document.getElementById('sup-email').value.trim() || null,
+              address: document.getElementById('sup-address').value.trim() || null,
+            },
+          });
+          if (error) {
+            setAlert(alertEl, error.message, 'error');
+            return;
+          }
+          document.getElementById('sup-form').reset();
+          document.getElementById('sup-id').value = '';
+          setAlert(alertEl, t('purchases.supplierSaved', 'Supplier saved.'), 'success');
+          await loadAll();
+        });
+
+        function renderPurchases() {
+          const list = document.getElementById('po-list');
+          list.textContent = '';
+          for (const po of purchases) {
+            const card = document.createElement('article');
+            card.className = 'card';
+            const balance = Math.max(0, Number(po.total_amount) - Number(po.amount_paid));
+            const head = document.createElement('div');
+            head.className = 'app-card-header';
+            const title = document.createElement('strong');
+            title.textContent = `${po.purchase_number} — ${po.suppliers?.name || ''}`;
+            const badge = document.createElement('span');
+            badge.className = `badge badge-${po.status === 'received' ? 'approved' : po.status === 'cancelled' ? 'rejected' : 'pending'}`;
+            badge.textContent = po.status;
+            head.append(title, badge);
+
+            const meta = document.createElement('p');
+            meta.className = 'field-hint';
+            meta.textContent = `${po.purchase_date} • Total: ₹${Number(po.total_amount).toFixed(2)} • Paid: ₹${Number(po.amount_paid).toFixed(2)} • Balance: ₹${balance.toFixed(2)}`;
+
+            const actions = document.createElement('div');
+            actions.className = 'actions-row';
+
+            if (po.status === 'draft') {
+              const recBtn = document.createElement('button');
+              recBtn.type = 'button';
+              recBtn.className = 'btn btn-primary btn-sm';
+              recBtn.textContent = t('purchases.receiveBtn', 'Receive Stock');
+              recBtn.onclick = async () => {
+                if (!confirm('Receive this purchase and update stock?')) return;
+                const { error } = await receivePurchase(po.id);
+                if (error) setAlert(alertEl, error.message, 'error');
+                else await loadAll();
+              };
+              actions.appendChild(recBtn);
+            }
+
+            if (po.status !== 'cancelled' && balance > 0) {
+              const payBtn = document.createElement('button');
+              payBtn.type = 'button';
+              payBtn.className = 'btn btn-outline btn-sm';
+              payBtn.textContent = t('purchases.payBtn', 'Record Payment');
+              payBtn.onclick = async () => {
+                const amt = prompt(`Enter payment amount (max ₹${balance.toFixed(2)}):`, balance.toFixed(2));
+                if (!amt) return;
+                const { error } = await recordSupplierPayment({ purchaseId: po.id, amount: amt });
+                if (error) setAlert(alertEl, error.message, 'error');
+                else await loadAll();
+              };
+              actions.appendChild(payBtn);
+            }
+
+            if (po.status !== 'cancelled') {
+              const cancelBtn = document.createElement('button');
+              cancelBtn.type = 'button';
+              cancelBtn.className = 'btn btn-danger btn-sm';
+              cancelBtn.textContent = t('purchases.cancelBtn', 'Cancel');
+              cancelBtn.onclick = async () => {
+                if (!confirm('Cancel this purchase?')) return;
+                const { error } = await cancelPurchase(po.id);
+                if (error) setAlert(alertEl, error.message, 'error');
+                else await loadAll();
+              };
+              actions.appendChild(cancelBtn);
+            }
+
+            card.append(head, meta, actions);
+            list.appendChild(card);
+          }
+        }
+
+        function renderSuppliers() {
+          const list = document.getElementById('sup-list');
+          list.textContent = '';
+          for (const s of suppliers) {
+            const card = document.createElement('article');
+            card.className = 'card';
+            const totalPo = purchases.filter((p) => p.supplier_id === s.id && p.status !== 'cancelled').reduce((sum, p) => sum + Number(p.total_amount), 0);
+            const totalPaid = purchases.filter((p) => p.supplier_id === s.id && p.status !== 'cancelled').reduce((sum, p) => sum + Number(p.amount_paid), 0);
+
+            const title = document.createElement('strong');
+            title.textContent = s.name;
+            const meta = document.createElement('p');
+            meta.className = 'field-hint';
+            meta.textContent = `${s.phone || ''} • Purchases: ₹${totalPo.toFixed(2)} • Paid: ₹${totalPaid.toFixed(2)} • Due: ₹${Math.max(0, totalPo - totalPaid).toFixed(2)}`;
+            card.append(title, meta);
+            list.appendChild(card);
+          }
+        }
+
+        function renderPayments() {
+          const list = document.getElementById('pay-list');
+          list.textContent = '';
+          for (const p of payments) {
+            const card = document.createElement('article');
+            card.className = 'card';
+            const title = document.createElement('strong');
+            title.textContent = `${p.suppliers?.name || ''} — ₹${Number(p.amount).toFixed(2)}`;
+            const meta = document.createElement('p');
+            meta.className = 'field-hint';
+            meta.textContent = `${p.payment_date} • ${p.purchases?.purchase_number || ''} ${p.note ? `• ${p.note}` : ''}`;
+            card.append(title, meta);
+            list.appendChild(card);
+          }
+        }
+
+        await loadAll();
+      }
+    }
+  </script>
+</body>
+</html>

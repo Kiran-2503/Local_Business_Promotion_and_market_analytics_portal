@@ -76,6 +76,10 @@ grant select, insert, update, delete on public.credit_entries to authenticated;
 -- expenses: private to business owner via RLS
 grant select, insert, update, delete on public.expenses to authenticated;
 
+-- product_inventory & inventory_movements: private to business owner via RLS (no anon access)
+grant select, insert, update on public.product_inventory to authenticated;
+grant select, insert on public.inventory_movements to authenticated;
+
 -- ----------------------------------------------------------------------------
 -- 5. Function Privileges
 -- ----------------------------------------------------------------------------
