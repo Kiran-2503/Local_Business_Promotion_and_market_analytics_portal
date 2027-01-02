@@ -7,6 +7,7 @@ const WRITE_TOOLS = new Set([
   'record_expense',
   'approve_business',
   'reject_business',
+  'update_support_message_status',
 ]);
 
 export function isWriteTool(name) {
@@ -55,6 +56,30 @@ const CUSTOMER_DECLARATIONS = [
       type: Type.OBJECT,
       properties: {
         business_id: { type: Type.STRING, description: 'Optional business UUID' },
+      },
+    },
+  },
+  {
+    name: 'find_products_in_budget',
+    description: 'Find active products from approved businesses within a maximum INR budget.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        max_price: { type: Type.NUMBER, description: 'Maximum price in INR (> 0)' },
+        query: { type: Type.STRING, description: 'Optional product keyword' },
+        locality: { type: Type.STRING, description: 'Optional locality filter' },
+      },
+      required: ['max_price'],
+    },
+  },
+  {
+    name: 'get_top_rated_businesses',
+    description: 'Get approved local businesses ranked by customer review ratings.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        locality: { type: Type.STRING, description: 'Optional locality filter' },
+        limit: { type: Type.NUMBER, description: 'Max businesses to return (default 5)' },
       },
     },
   },
@@ -260,6 +285,29 @@ const ADMIN_DECLARATIONS = [
       required: ['business_id', 'reason'],
     },
   },
+  {
+    name: 'get_support_messages_summary',
+    description: 'List Contact & Support messages and counts by status (new, in_progress, resolved).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        status: { type: Type.STRING, description: 'Optional filter: new, in_progress, or resolved' },
+        limit: { type: Type.NUMBER, description: 'Max messages to return (default 10)' },
+      },
+    },
+  },
+  {
+    name: 'update_support_message_status',
+    description: 'Propose updating a support message status (in_progress or resolved). Requires admin confirmation.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        message_id: { type: Type.STRING, description: 'UUID of the support message' },
+        status: { type: Type.STRING, description: 'New status: in_progress or resolved' },
+      },
+      required: ['message_id', 'status'],
+    },
+  },
 ];
 
 export function getToolsForRole(role) {
@@ -292,6 +340,8 @@ export function summarizeWriteAction(tool, args) {
       return `Approve business application ${args.business_id}`;
     case 'reject_business':
       return `Reject business application ${args.business_id}: ${args.reason}`;
+    case 'update_support_message_status':
+      return `Mark support message ${args.message_id} as "${args.status}"`;
     default:
       return `Execute ${tool}`;
   }
@@ -914,6 +964,84 @@ export async function executeTool(tool, args = {}, ctx) {
       udhaar_ageing: udhaarAgeing,
       product_intelligence: productIntelligence,
     };
+  }
+
+  if (tool === 'find_products_in_budget') {
+    const maxPrice = Number(args.max_price);
+    if (Number.isNaN(maxPrice) || maxPrice <= 0) return { error: 'Valid max_price > 0 is required.' };
+    const q = String(args.query || '').trim().toLowerCase();
+    const loc = String(args.locality || '').trim().toLowerCase();
+    const { data, error } = await supabase
+      .from('products')
+      .select('id, name, price, category, availability, businesses!inner(id, name, locality, status)')
+      .eq('is_active', true)
+      .eq('businesses.status', 'approved')
+      .lte('price', maxPrice)
+      .order('price', { ascending: true })
+      .limit(40);
+    if (error) return { error: error.message };
+    const filtered = (data || []).filter((p) => {
+      if (q && !`${p.name} ${p.category || ''}`.toLowerCase().includes(q)) return false;
+      if (loc && !(p.businesses?.locality || '').toLowerCase().includes(loc)) return false;
+      return true;
+    });
+    return { max_price: maxPrice, products: filtered.slice(0, 15) };
+  }
+
+  if (tool === 'get_top_rated_businesses') {
+    const loc = String(args.locality || '').trim().toLowerCase();
+    const limit = Math.min(Math.max(Number(args.limit) || 5, 1), 15);
+    const { data, error } = await supabase
+      .from('businesses')
+      .select('id, name, locality, categories(name), reviews(rating, is_hidden)')
+      .eq('status', 'approved')
+      .limit(50);
+    if (error) return { error: error.message };
+    const ranked = (data || [])
+      .filter((b) => !loc || (b.locality || '').toLowerCase().includes(loc))
+      .map((b) => {
+        const visible = (b.reviews || []).filter((r) => !r.is_hidden);
+        const avg = visible.length ? Number((visible.reduce((s, r) => s + r.rating, 0) / visible.length).toFixed(2)) : 0;
+        return { id: b.id, name: b.name, locality: b.locality, category: b.categories?.name || null, avg_rating: avg, review_count: visible.length };
+      })
+      .sort((a, b) => b.avg_rating - a.avg_rating || b.review_count - a.review_count)
+      .slice(0, limit);
+    return { businesses: ranked };
+  }
+
+  if (tool === 'get_support_messages_summary') {
+    const limit = Math.min(Math.max(Number(args.limit) || 10, 1), 25);
+    const statusFilter = ['new', 'in_progress', 'resolved'].includes(args.status) ? args.status : null;
+    const { data: allRows, error: countErr } = await supabase.from('support_messages').select('status');
+    if (countErr) return { error: countErr.message };
+    const counts = { new: 0, in_progress: 0, resolved: 0 };
+    for (const r of allRows || []) {
+      if (counts[r.status] !== undefined) counts[r.status] += 1;
+    }
+    let q = supabase
+      .from('support_messages')
+      .select('id, name, email, topic, message, status, created_at')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (statusFilter) q = q.eq('status', statusFilter);
+    const { data, error } = await q;
+    if (error) return { error: error.message };
+    return { counts, messages: data || [] };
+  }
+
+  if (tool === 'update_support_message_status') {
+    const status = args.status;
+    if (!['in_progress', 'resolved'].includes(status)) {
+      return { error: 'Status must be in_progress or resolved.' };
+    }
+    const { data, error } = await supabase
+      .from('support_messages')
+      .update({ status })
+      .eq('id', args.message_id)
+      .select('id, topic, status')
+      .single();
+    if (error) return { error: error.message };
+    return { updated: data };
   }
 
   return { error: 'Unhandled tool.' };
